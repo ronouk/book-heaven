@@ -55,8 +55,8 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error' })
 })
 
-app.listen(config.port, () => {
-  console.log(`Book Heaven API listening on http://localhost:${config.port}`)
+app.listen(config.port, config.host, () => {
+  console.log(`Book Heaven API listening on http://${config.host ?? 'localhost'}:${config.port}`)
   if (!firebaseConfigured) {
     console.log('Firebase token verification disabled: set FIREBASE_PROJECT_ID in server/.env to enable.')
   }

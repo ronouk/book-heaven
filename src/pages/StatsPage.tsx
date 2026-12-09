@@ -48,9 +48,9 @@ function KpiCard({
 
 function SectionCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-subtle bg-surface p-4 md:p-5">
+    <section className="min-w-0 rounded-2xl border border-subtle bg-surface p-4 md:p-5">
       <h2 className="text-sm font-semibold">{title}</h2>
-      <div className="mt-4">{children}</div>
+      <div className="mt-4 min-w-0">{children}</div>
     </section>
   )
 }
@@ -351,7 +351,7 @@ export default function StatsPage() {
           />
         </SectionCard>
 
-        <div className="grid gap-4">
+        <div className="grid min-w-0 gap-4">
           <SectionCard title="Top genres">
             <TopList items={topGenres} emptyText="Genres from your library will appear here." />
           </SectionCard>
