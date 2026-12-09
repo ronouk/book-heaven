@@ -25,8 +25,24 @@ run_app() { runuser -u "${APP_USER}" -- env HOME="${APP_HOME}" PATH="${PATH}" ba
 
 echo "== System packages =="
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq ca-certificates curl git nginx certbot python3-certbot-nginx
+if command -v apt-get >/dev/null 2>&1; then
+  apt-get update -qq
+  apt-get install -y -qq ca-certificates curl git nginx certbot python3-certbot-nginx
+elif command -v dnf >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then
+  PM=dnf; command -v dnf >/dev/null 2>&1 || PM=yum
+  ${PM} install -y -q ca-certificates curl git nginx
+  # Certbot lives in EPEL on RHEL-family distros (AlmaLinux/Rocky/CentOS).
+  ${PM} install -y -q epel-release || true
+  ${PM} install -y -q certbot python3-certbot-nginx \
+    || echo "WARN: certbot install failed — install it manually later (see README)" >&2
+else
+  echo "ERROR: no supported package manager (apt-get/dnf/yum) found on this system." >&2
+  exit 1
+fi
+# RHEL-family SELinux blocks Nginx from proxying to non-standard ports by default.
+if command -v getenforce >/dev/null 2>&1 && [ "$(getenforce)" = "Enforcing" ] && command -v setsebool >/dev/null 2>&1; then
+  setsebool -P httpd_can_network_connect on || true
+fi
 
 echo "== Node.js 22 =="
 NODE_MAJOR="$(node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/' || true)"
@@ -79,6 +95,10 @@ systemctl enable -q nginx
 systemctl reload nginx
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
   ufw allow 'Nginx Full' || true
+fi
+if systemctl is-active firewalld >/dev/null 2>&1; then
+  firewall-cmd --permanent --add-service=http --add-service=https >/dev/null
+  firewall-cmd --reload >/dev/null
 fi
 
 echo "== PM2 app =="
