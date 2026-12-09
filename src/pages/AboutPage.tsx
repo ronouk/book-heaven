@@ -14,6 +14,23 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Logo from '../components/Logo'
+import type { CSSProperties } from 'react'
+
+// One accent hue per feature card, so hover tints, borders, and sheens
+// differ card to card instead of one flat colour everywhere.
+const FEATURE_ACCENTS = [
+  '#22C55E',
+  '#0EA5E9',
+  '#8B5CF6',
+  '#14B8A6',
+  '#F97316',
+  '#F43F5E',
+  '#EC4899',
+  '#06B6D4',
+  '#F59E0B',
+  '#6366F1',
+  '#84CC16',
+]
 
 const FEATURES = [
   {
@@ -109,20 +126,36 @@ export default function AboutPage() {
       </section>
 
       <section className="mt-10 grid gap-4 md:grid-cols-2" aria-label="Features">
-        {FEATURES.map((feature) => (
-          <article key={feature.title} className="rounded-2xl border border-subtle bg-surface p-5">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
-                <feature.icon className="h-5 w-5" />
-              </span>
-              <h2 className="font-serif text-lg leading-snug font-bold">{feature.title}</h2>
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-secondary">{feature.body}</p>
-          </article>
-        ))}
+        {FEATURES.map((feature, index) => {
+          const accent = FEATURE_ACCENTS[index % FEATURE_ACCENTS.length]
+          return (
+            <article
+              key={feature.title}
+              style={{ '--card-accent': accent } as CSSProperties}
+              className="card-sheen group relative overflow-hidden rounded-2xl border border-subtle bg-surface p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  style={{
+                    color: accent,
+                    backgroundColor: `color-mix(in srgb, ${accent} 14%, transparent)`,
+                  }}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
+                >
+                  <feature.icon className="h-5 w-5" />
+                </span>
+                <h2 className="font-serif text-lg leading-snug font-bold">{feature.title}</h2>
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-secondary">{feature.body}</p>
+            </article>
+          )
+        })}
       </section>
 
-      <section className="mt-8 rounded-2xl border border-subtle bg-surface p-5 text-center">
+      <section
+        style={{ '--card-accent': '#22C55E' } as CSSProperties}
+        className="card-sheen relative mt-8 overflow-hidden rounded-2xl border border-subtle bg-surface p-5 text-center transition-colors duration-300"
+      >
         <h2 className="font-serif text-xl font-bold">Free forever, because the stories are</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-secondary">
           Every recording here was made by volunteers who believe great stories belong to everyone, and preserved

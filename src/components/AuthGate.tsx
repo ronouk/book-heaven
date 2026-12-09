@@ -113,7 +113,7 @@ function SignInDialog({
             className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-default disabled:opacity-60"
           >
             <UserRound className="h-5 w-5" />
-            {signingIn ? 'Signing in…' : 'Continue with Google'}
+            {signingIn ? 'Signing in…' : 'Sign in with Google'}
           </button>
           <button
             type="button"

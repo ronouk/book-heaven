@@ -1,4 +1,4 @@
-import { fetchBook, getLanguageOptions, searchBooks, type BookSort, type BookSource, type LanguageCode } from './archive'
+import { fetchBook, getLanguageOptions, searchBooks, waitForSearchIdle, type BookSort, type BookSource, type LanguageCode } from './archive'
 
 /**
  * Idle/intent prefetching: while the user sits on the homepage (or hovers a
@@ -45,6 +45,8 @@ export interface BrowsePrefetchParams {
  */
 async function warmSearch(params: BrowsePrefetchParams, pages: number): Promise<void> {
   for (let page = 1; page <= pages; page += 1) {
+    // Never warm over the top of a search the user is waiting on.
+    await waitForSearchIdle()
     try {
       await searchBooks({ ...params, page, rows: 24 })
     } catch {

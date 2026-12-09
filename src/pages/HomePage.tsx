@@ -202,7 +202,7 @@ export default function HomePage() {
               title="Sign in with Google"
               className="min-h-12 rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
-              Continue with Google
+              Sign in with Google
             </button>
           )}
           <Link
@@ -223,8 +223,8 @@ export default function HomePage() {
 
       <HomeStatsStrip />
 
-      <nav className="-mx-4 mt-6 overflow-x-auto px-4 pb-1" aria-label="Browse by genre">
-        <div className="flex gap-2">
+      <nav className="mt-6" aria-label="Browse by genre">
+        <div className="flex flex-wrap gap-2">
           <Link
             to="/browse"
             onMouseEnter={() => prefetchBrowse()}

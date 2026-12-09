@@ -169,6 +169,8 @@ async function probeLanguageOptions(): Promise<Array<{ value: LanguageCode; labe
   }
 
   for (let i = 0; i < LANGUAGE_CANDIDATES.length; i += 3) {
+    // Yield to any user search in flight; probes are background work.
+    await waitForSearchIdle()
     await Promise.all(LANGUAGE_CANDIDATES.slice(i, i + 3).map(probeCandidate))
   }
 
@@ -549,6 +551,7 @@ interface SearchStream {
   nextRawPage: number
   numFound: number
   exhausted: boolean
+  inFlight: Promise<void> | null
 }
 
 interface SearchSession {
@@ -569,6 +572,41 @@ interface SearchSession {
 // alternation restart cold. The cap also covers the ~11 language filter sets
 // warmed at idle (see prefetchLanguagePages) — a smaller cap evicted warmed
 // languages before the user ever picked one.
+// Background work (language probes, idle warming) must never compete with a
+// user's own search for the browser's per-host connection slots — measured
+// contention inflated search round trips ~1.4s to ~2.3s. Track in-flight
+// catalogue fetches; background callers wait for a 300ms quiet gap, which
+// also bridges the brief pauses between a search's sequential fill rounds.
+let inFlightSearches = 0
+let searchQuietTimer: number | null = null
+const searchQuietWaiters = new Set<() => void>()
+
+function noteSearchStart(): void {
+  inFlightSearches++
+  if (searchQuietTimer !== null) {
+    window.clearTimeout(searchQuietTimer)
+    searchQuietTimer = null
+  }
+}
+
+function noteSearchEnd(): void {
+  inFlightSearches--
+  if (inFlightSearches > 0) return
+  searchQuietTimer = window.setTimeout(() => {
+    searchQuietTimer = null
+    for (const resolve of searchQuietWaiters) resolve()
+    searchQuietWaiters.clear()
+  }, 300)
+}
+
+/** Resolves once no catalogue search has been in flight for 300ms. */
+export function waitForSearchIdle(): Promise<void> {
+  if (inFlightSearches === 0 && searchQuietTimer === null) return Promise.resolve()
+  return new Promise((resolve) => {
+    searchQuietWaiters.add(resolve)
+  })
+}
+
 const sessions = new Map<string, SearchSession>()
 const MAX_SESSIONS = 16
 
@@ -646,22 +684,27 @@ export async function searchBooks({
     rawRows: number,
     sortSpec: string,
   ): Promise<{ docs: IaSearchDoc[]; numFound: number }> => {
-    const params = new URLSearchParams({
-      q: parts.join(' AND '),
-      page: String(rawPage),
-      rows: String(rawRows),
-      output: 'json',
-    })
-    for (const field of ['identifier', 'title', 'creator', 'downloads', 'date', 'runtime', 'language', 'subject']) {
-      params.append('fl[]', field)
+    noteSearchStart()
+    try {
+      const params = new URLSearchParams({
+        q: parts.join(' AND '),
+        page: String(rawPage),
+        rows: String(rawRows),
+        output: 'json',
+      })
+      for (const field of ['identifier', 'title', 'creator', 'downloads', 'date', 'runtime', 'language', 'subject']) {
+        params.append('fl[]', field)
+      }
+      params.append('sort[]', sortSpec)
+      const timeoutSignal = AbortSignal.timeout(20000)
+      const fetchSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
+      const res = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, { signal: fetchSignal })
+      if (!res.ok) throw new Error(`Archive search failed (${res.status})`)
+      const data = (await res.json()) as { response: { numFound: number; docs: IaSearchDoc[] } }
+      return { docs: data.response.docs, numFound: data.response.numFound }
+    } finally {
+      noteSearchEnd()
     }
-    params.append('sort[]', sortSpec)
-    const timeoutSignal = AbortSignal.timeout(20000)
-    const fetchSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
-    const res = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, { signal: fetchSignal })
-    if (!res.ok) throw new Error(`Archive search failed (${res.status})`)
-    const data = (await res.json()) as { response: { numFound: number; docs: IaSearchDoc[] } }
-    return { docs: data.response.docs, numFound: data.response.numFound }
   }
 
   const toSummaries = (docs: IaSearchDoc[]): BookSummary[] =>
@@ -805,6 +848,7 @@ export async function searchBooks({
     nextRawPage: 1,
     numFound: 0,
     exhausted: false,
+    inFlight: null,
   }))
   if (hasQuery && (source === 'all' || source === 'archive')) {
     streams.push({
@@ -823,6 +867,7 @@ export async function searchBooks({
       nextRawPage: 1,
       numFound: 0,
       exhausted: false,
+      inFlight: null,
     })
   }
   const sig = JSON.stringify({ query: cleaned, genre, source, language, sort, rows })
@@ -845,26 +890,36 @@ export async function searchBooks({
     const cached = session.pages.get(page)
     if (cached) return cached
     const byDownloads = (a: BookSummary, b: BookSummary) => b.downloads - a.downloads
-    const fetchStream = async (stream: SearchStream) => {
-      const batch = await fetchUsableBatch(
-        stream.parts,
-        stream.nextRawPage,
-        stream.rawRows,
-        sortSpec,
-        stream.olLookupCap,
-        stream.kind === 'book',
-      )
-      stream.numFound = batch.numFound
-      if (batch.rawCount < stream.rawRows || stream.nextRawPage * stream.rawRows >= batch.numFound) {
-        stream.exhausted = true
-      }
-      stream.nextRawPage += 1
-      for (const b of batch.books) {
-        if (session.seen.has(b.identifier)) continue
-        session.seen.add(b.identifier)
-        session.queue.push({ ...b, collections: stream.knownCollections })
-      }
-      session.queue.sort(byDownloads)
+    // Single-flight per stream: a round can resolve while a slow stream is
+    // still in flight (its books then land in the queue for the next page),
+    // and joining that same promise prevents a second fetch of the same raw
+    // page.
+    const fetchStream = (stream: SearchStream): Promise<void> => {
+      if (stream.inFlight) return stream.inFlight
+      stream.inFlight = (async () => {
+        const batch = await fetchUsableBatch(
+          stream.parts,
+          stream.nextRawPage,
+          stream.rawRows,
+          sortSpec,
+          stream.olLookupCap,
+          stream.kind === 'book',
+        )
+        stream.numFound = batch.numFound
+        if (batch.rawCount < stream.rawRows || stream.nextRawPage * stream.rawRows >= batch.numFound) {
+          stream.exhausted = true
+        }
+        stream.nextRawPage += 1
+        for (const b of batch.books) {
+          if (session.seen.has(b.identifier)) continue
+          session.seen.add(b.identifier)
+          session.queue.push({ ...b, collections: stream.knownCollections })
+        }
+        session.queue.sort(byDownloads)
+      })().finally(() => {
+        stream.inFlight = null
+      })
+      return stream.inFlight
     }
     const bookStreams = session.streams.filter((s) => s.kind === 'book')
     const rescueStream = session.streams.find((s) => s.kind === 'rescue')
@@ -874,9 +929,54 @@ export async function searchBooks({
     // only if still short.
     let bookRounds = 0
     let rescueFetched = false
+    // A round resolves as soon as the queue holds a full page — IA stream
+    // latencies vary wildly (1s vs 7s measured), so waiting for the slowest
+    // stream stalls every page on it. Streams still in flight keep fetching
+    // (single-flight) and their books join the queue for later pages. If
+    // every stream failed and nothing is queued, surface the error as before.
     const fetchBookRound = async () => {
-      await Promise.all(bookStreams.filter((s) => !s.exhausted).map(fetchStream))
+      const active = bookStreams.filter((s) => !s.exhausted)
       bookRounds++
+      if (active.length === 0) return
+      // The queue is download-sorted across streams, so an early finish must
+      // still wait for the downloads-heavy partitions (LibriVox/Gutenberg) —
+      // otherwise whichever stream answers first (often the poetry pool's
+      // community uploads) becomes the whole page. The poetry partition may
+      // lag; its books then join later pages.
+      const priority = active.filter((s) => !s.knownCollections.includes('audio_bookspoetry'))
+      const settledStreams = new Set<SearchStream>()
+      let succeeded = 0
+      await new Promise<void>((resolveRound) => {
+        let finished = false
+        const finish = () => {
+          if (finished) return
+          finished = true
+          resolveRound()
+        }
+        const maybeFinish = () => {
+          if (settledStreams.size === active.length) return finish()
+          if (session.queue.length >= rows && priority.every((s) => settledStreams.has(s))) finish()
+        }
+        for (const stream of active) {
+          fetchStream(stream).then(
+            () => {
+              succeeded++
+              settledStreams.add(stream)
+              maybeFinish()
+            },
+            () => {
+              settledStreams.add(stream)
+              maybeFinish()
+            },
+          )
+        }
+      })
+      if (succeeded === 0 && session.queue.length === 0) {
+        // Preserve AbortError naming: callers ignore aborts, and a generic
+        // Error would surface as a spurious failure after unmounts.
+        if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+        throw new Error('Archive search failed')
+      }
     }
     // Fill, then duration-verify just the page being returned; verified-out
     // short items can shrink the page, so loop back to refill. The length
@@ -892,7 +992,16 @@ export async function searchBooks({
           !rescueFetched &&
           session.queue.length < Math.ceil(rows / 2)
         ) {
-          await fetchStream(rescueStream)
+          try {
+            await fetchStream(rescueStream)
+          } catch {
+            // A failed rescue batch must not sink a page the book streams
+            // already filled; the book rounds below still run.
+            if (session.queue.length === 0) {
+              if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+              throw new Error('Archive search failed')
+            }
+          }
           rescueFetched = true
         } else if (bookStreams.some((s) => !s.exhausted) && bookRounds < 3) {
           await fetchBookRound()
@@ -900,8 +1009,15 @@ export async function searchBooks({
           break
         }
       }
+      // Snapshot the prefix by id: streams still in flight from an
+      // early-resolved round may push into the queue during verification,
+      // and those late books must survive the rebuild (after the page).
+      const prefixIds = new Set(session.queue.slice(0, rows).map((b) => b.identifier))
       const verifiedPrefix = await verifyDurations(session.queue.slice(0, rows))
-      session.queue = [...verifiedPrefix, ...session.queue.slice(rows)]
+      session.queue = [
+        ...verifiedPrefix,
+        ...session.queue.filter((b) => !prefixIds.has(b.identifier)),
+      ]
       if (session.queue.length >= rows) break
       if (session.queue.length === lengthBefore) break
     }

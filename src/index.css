@@ -189,11 +189,38 @@ select:disabled {
 
 .menu-glow:hover::before,
 .menu-glow:focus-visible::before,
+.menu-glow:focus-within::before,
 .theme-toggle:hover::before,
 .theme-toggle:focus-visible::before {
   opacity: 1;
   animation-play-state: running;
   filter: drop-shadow(0 0 4px var(--accent-primary));
+}
+
+/* About cards: each sets --card-accent; hover sweeps a tinted sheen across,
+   warms the surface, and tints the border in that card's own hue. */
+.card-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    color-mix(in srgb, var(--card-accent, var(--accent-primary)) 16%, transparent) 50%,
+    transparent 70%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.8s ease;
+  pointer-events: none;
+}
+
+.card-sheen:hover::after {
+  transform: translateX(130%);
+}
+
+.card-sheen:hover {
+  border-color: color-mix(in srgb, var(--card-accent, var(--accent-primary)) 60%, transparent);
+  background-color: color-mix(in srgb, var(--card-accent, var(--accent-primary)) 6%, var(--bg-surface));
 }
 
 @keyframes theme-icon-in {
@@ -266,6 +293,7 @@ select:disabled {
 
   .menu-glow:hover::before,
   .menu-glow:focus-visible::before,
+  .menu-glow:focus-within::before,
   .theme-toggle:hover::before,
   .theme-toggle:focus-visible::before {
     opacity: 0.85;
