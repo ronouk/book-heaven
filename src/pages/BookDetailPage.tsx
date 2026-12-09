@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Check, ChevronDown, Clock, Download, Loader2, Pause, Play, Search, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronDown, Clock, Download, Loader2, Pause, Play, Plus, Search, Trash2 } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { coverUrl, fetchBook, type BookDetail, type Chapter } from '../lib/archive'
+import { coverUrl, fetchBook, sourceLabel, type BookDetail, type Chapter } from '../lib/archive'
 import { formatDuration, formatDurationLong } from '../lib/format'
 import { isChapterCompleted, useProgress } from '../lib/listening'
 import { setShelf, useShelf, type ShelfStatus } from '../lib/localShelves'
@@ -67,8 +67,22 @@ export default function BookDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [retryNonce, setRetryNonce] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const [descOverflow, setDescOverflow] = useState(false)
+  const descRef = useRef<HTMLParagraphElement | null>(null)
+  const [pendingShelf, setPendingShelf] = useState('')
   const [chapterQuery, setChapterQuery] = useState('')
   const shelf = useShelf(identifier)
+
+  // The dropdown only stages a choice; the + button beside it commits it.
+  useEffect(() => {
+    setPendingShelf(shelf?.status ?? '')
+  }, [identifier, shelf?.status])
+
+  // "Show more" only makes sense when the clamped text is actually cut off.
+  useEffect(() => {
+    const el = descRef.current
+    if (el && !expanded) setDescOverflow(el.scrollHeight > el.clientHeight + 4)
+  }, [book, expanded])
   const player = usePlayer()
   const progress = useProgress(identifier)
   const offlineCount = useOfflineCount(identifier)
@@ -78,6 +92,7 @@ export default function BookDetailPage() {
     setBook(null)
     setError(null)
     setExpanded(false)
+    setDescOverflow(false)
     setChapterQuery('')
     fetchBook(identifier)
       .then((result) => {
@@ -146,6 +161,15 @@ export default function BookDetailPage() {
 
   const isCurrentBook = player.book?.identifier === book.identifier
   const allDownloaded = book.chapters.length > 0 && offlineCount >= book.chapters.length
+  const currentShelfValue = shelf?.status ?? ''
+  const shelfDirty = pendingShelf !== currentShelfValue
+
+  const detailRows: Array<{ label: string; value: string }> = []
+  if (book.collections.length > 0) detailRows.push({ label: 'Source', value: sourceLabel(book) })
+  if (book.isbn) detailRows.push({ label: 'ISBN', value: book.isbn })
+  if (book.publisher) detailRows.push({ label: 'Publisher', value: book.publisher })
+  if (book.year) detailRows.push({ label: 'Publication year', value: book.year })
+  if (book.language) detailRows.push({ label: 'Language', value: book.language })
 
   return (
     <>
@@ -174,21 +198,17 @@ export default function BookDetailPage() {
               </>
             )}
           </p>
-          <p className="tabular mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-            {book.year && <span>{book.year}</span>}
-            {book.chapters.length > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" /> {formatDurationLong(book.totalDurationSeconds)}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}
-                </span>
-              </>
-            )}
-          </p>
+          {book.chapters.length > 0 && (
+            <p className="tabular mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+              <span className="flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" /> {formatDurationLong(book.totalDurationSeconds)}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}
+              </span>
+            </p>
+          )}
 
           {book.subjects.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
@@ -204,21 +224,48 @@ export default function BookDetailPage() {
             </div>
           )}
 
+          {detailRows.length > 0 && (
+            <dl className="mt-5 grid max-w-xl grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl border border-subtle bg-surface px-4 py-3 text-sm">
+              {detailRows.map((row) => (
+                <div key={row.label} className="contents">
+                  <dt className="text-muted">{row.label}</dt>
+                  <dd className="tabular break-words text-primary">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
           <div className="mt-6 max-w-xs">
             <label htmlFor="shelf-status" className="text-xs font-medium text-secondary">
               My Bookshelf
             </label>
-            <select
-              id="shelf-status"
-              value={shelf?.status ?? ''}
-              onChange={(e) => onShelfChange(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-full border border-subtle bg-surface px-3 text-sm text-primary focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none"
-            >
-              <option value="">Not in my library</option>
-              <option value="WANT_TO_READ">Want to Read</option>
-              <option value="CURRENTLY_READING">Currently Reading</option>
-              <option value="FINISHED_READING">Finished Reading</option>
-            </select>
+            <div className="mt-1.5 flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <select
+                  id="shelf-status"
+                  value={pendingShelf}
+                  onChange={(e) => setPendingShelf(e.target.value)}
+                  className="h-11 w-full appearance-none rounded-full border border-subtle bg-surface px-3 pr-10 text-sm text-primary focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none"
+                >
+                  <option value="">Not in my library</option>
+                  <option value="WANT_TO_READ">Want to Read</option>
+                  <option value="CURRENTLY_READING">Currently Reading</option>
+                  <option value="FINISHED_READING">Finished Reading</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-[15px] h-4 w-4 -translate-y-1/2 text-muted" />
+              </div>
+              <button
+                type="button"
+                disabled={!shelfDirty}
+                onClick={() => onShelfChange(pendingShelf)}
+                aria-label={currentShelfValue ? 'Update bookshelf' : 'Add to my bookshelf'}
+                title={shelfDirty ? 'Confirm bookshelf choice' : 'Choose a shelf first'}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow transition hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-40"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
+            </div>
+            {shelfDirty && <p className="mt-1.5 text-xs text-muted">Tap + to save to your bookshelf.</p>}
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -271,19 +318,22 @@ export default function BookDetailPage() {
           {book.description && (
             <div className="mt-6 max-w-2xl">
               <p
+                ref={descRef}
                 className={cn('text-sm leading-relaxed whitespace-pre-line text-secondary', !expanded && 'line-clamp-4')}
               >
                 {book.description}
               </p>
-              <button
-                type="button"
-                onClick={() => setExpanded((v) => !v)}
-                aria-expanded={expanded}
-                className="mt-1 flex min-h-11 items-center gap-1 text-sm font-medium text-accent"
-              >
-                {expanded ? 'Show less' : 'Show more'}
-                <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
-              </button>
+              {(expanded || descOverflow) && (
+                <button
+                  type="button"
+                  onClick={() => setExpanded((v) => !v)}
+                  aria-expanded={expanded}
+                  className="mt-1 flex min-h-11 items-center gap-1 text-sm font-medium text-accent"
+                >
+                  {expanded ? 'Show less' : 'Show more'}
+                  <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -321,21 +371,38 @@ export default function BookDetailPage() {
               <li
                 key={chapter.fileName}
                 className={cn(
-                  'flex min-h-14 items-center gap-3 border-b border-subtle px-4 py-1.5 last:border-b-0',
+                  'group/chapter flex min-h-14 items-center gap-3 border-b border-subtle px-4 py-1.5 last:border-b-0',
                   isActive && 'bg-elevated',
                 )}
               >
-                {isActive && player.isPlaying ? (
-                  <span className="flex h-5 w-8 shrink-0 items-end justify-center gap-[2.5px]" aria-hidden="true">
-                    <span className="eq-bar w-[3px] rounded bg-accent" style={{ height: '100%' }} />
-                    <span className="eq-bar w-[3px] rounded bg-accent" style={{ height: '100%' }} />
-                    <span className="eq-bar w-[3px] rounded bg-accent" style={{ height: '100%' }} />
-                  </span>
-                ) : (
-                  <span className={cn('tabular w-8 shrink-0 text-center text-sm', isActive ? 'text-accent' : 'text-muted')}>
-                    {chapter.index + 1}
-                  </span>
-                )}
+                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center">
+                  {isActive && player.isPlaying ? (
+                    <span className="flex h-5 items-end justify-center gap-[2.5px]" aria-hidden="true">
+                      <span className="eq-bar w-[3px] rounded bg-accent" style={{ height: '100%' }} />
+                      <span className="eq-bar w-[3px] rounded bg-accent" style={{ height: '100%' }} />
+                      <span className="eq-bar w-[3px] rounded bg-accent" style={{ height: '100%' }} />
+                    </span>
+                  ) : (
+                    <span className={cn('tabular text-sm', isActive ? 'text-accent' : 'text-muted')}>{chapter.index + 1}</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => (isActive ? player.toggle() : player.playChapter(book, chapter.index))}
+                    aria-label={
+                      isActive
+                        ? `${player.isPlaying ? 'Pause' : 'Play'} chapter ${chapter.index + 1}: ${chapter.title}`
+                        : `Play chapter ${chapter.index + 1}: ${chapter.title}`
+                    }
+                    title={isActive && player.isPlaying ? 'Pause' : 'Play'}
+                    className="absolute inset-0 flex items-center justify-center rounded-full bg-accent text-white opacity-0 shadow transition group-hover/chapter:opacity-100 focus-visible:opacity-100"
+                  >
+                    {isActive && player.isPlaying ? (
+                      <Pause className="h-4 w-4 fill-current" />
+                    ) : (
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
+                    )}
+                  </button>
+                </span>
                 <button
                   type="button"
                   onClick={() => player.playChapter(book, chapter.index)}

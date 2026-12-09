@@ -11,6 +11,7 @@ import {
   SkipForward,
   Trash2,
   Volume2,
+  X,
 } from 'lucide-react'
 import { formatDuration } from '../../lib/format'
 import { useOfflineChapter } from '../../lib/offlineAudio'
@@ -132,7 +133,7 @@ export default function PlayerSheet() {
         onClick={() => player.setExpanded(false)}
         className="absolute inset-0 bg-black/50"
       />
-      <div className="relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-canvas px-4 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-3xl">
+      <div className="relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-canvas px-6 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-3xl md:px-8">
         <div className="mx-auto mt-1 h-1.5 w-10 rounded-full bg-subtle md:hidden" aria-hidden="true" />
 
         <div className="flex items-center justify-between">
@@ -145,7 +146,15 @@ export default function PlayerSheet() {
             <ChevronDown className="h-6 w-6" />
           </button>
           <span className="text-sm font-medium text-secondary">Now Playing</span>
-          <span className="w-11" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => player.stop()}
+            aria-label="Stop playback and close player"
+            title="Stop and close player"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
+          >
+            <X className="h-6 w-6" />
+          </button>
         </div>
 
         <div className="mx-auto w-52 max-w-[60vw] md:w-60">
@@ -176,7 +185,7 @@ export default function PlayerSheet() {
           </button>
           <button type="button" onClick={() => skipBy(-15)} aria-label="Back 15 seconds" className={cn(sideButton, 'relative')}>
             <RotateCcw className="h-7 w-7" />
-            <span className="tabular absolute inset-0 flex items-center justify-center pt-1.5 text-[9px] font-bold">15</span>
+            <span className="tabular absolute inset-0 flex items-center justify-center text-[9px] leading-none font-bold">15</span>
           </button>
           <button
             type="button"
@@ -194,7 +203,7 @@ export default function PlayerSheet() {
           </button>
           <button type="button" onClick={() => skipBy(30)} aria-label="Forward 30 seconds" className={cn(sideButton, 'relative')}>
             <RotateCw className="h-7 w-7" />
-            <span className="tabular absolute inset-0 flex items-center justify-center pt-1.5 text-[9px] font-bold">30</span>
+            <span className="tabular absolute inset-0 flex items-center justify-center text-[9px] leading-none font-bold">30</span>
           </button>
           <button type="button" onClick={player.next} aria-label="Next chapter" className={sideButton}>
             <SkipForward className="h-6 w-6" />

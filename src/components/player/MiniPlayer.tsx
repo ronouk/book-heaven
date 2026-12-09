@@ -1,4 +1,4 @@
-import { ChevronUp, Loader2, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward } from 'lucide-react'
+import { ChevronUp, Loader2, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, X } from 'lucide-react'
 import { coverUrl } from '../../lib/archive'
 import { usePlayer } from '../../player/PlayerContext'
 import SeekBar from './SeekBar'
@@ -24,7 +24,7 @@ function SkipButton({
       className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
     >
       <Icon className="h-6 w-6" />
-      <span className="tabular absolute inset-0 flex items-center justify-center pt-1 text-[8px] font-bold">
+      <span className="tabular absolute inset-0 flex items-center justify-center text-[8px] leading-none font-bold">
         {seconds}
       </span>
     </button>
@@ -104,6 +104,16 @@ export default function MiniPlayer() {
             className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary sm:flex"
           >
             <SkipForward className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => player.stop()}
+            aria-label="Stop playback and close player"
+            title="Stop and close player"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
+          >
+            <X className="h-5 w-5" />
           </button>
 
           <button

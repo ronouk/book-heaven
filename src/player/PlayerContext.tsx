@@ -46,6 +46,7 @@ interface PlayerContextValue {
   playIdentifier: (identifier: string) => Promise<void>
   playChapter: (book: BookDetail, chapterIndex: number) => void
   toggle: () => void
+  stop: () => void
   seek: (seconds: number) => void
   next: () => void
   previous: () => void
@@ -353,6 +354,40 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
     setSleepModeState(mode)
   }, [])
 
+  // Stop playback, save position, and remove the player from view entirely.
+  const stop = useCallback(() => {
+    const audio = audioRef.current
+    desiredPlayingRef.current = false
+    if (bookRef.current) flushProgress()
+    bookRef.current = null
+    chapterIndexRef.current = 0
+    suppressFlushRef.current = true
+    audio?.pause()
+    if (audio) {
+      audio.removeAttribute('src')
+      audio.load()
+    }
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+    pendingSeekRef.current = null
+    triedFallbackRef.current = false
+    usingOfflineRef.current = false
+    sessionSecondsRef.current = 0
+    lastTimeRef.current = null
+    setBook(null)
+    setChapterIndex(0)
+    setIsPlaying(false)
+    setBuffering(false)
+    setCurrentTime(0)
+    setDurationBytes(0)
+    setExpanded(false)
+    setUsingOffline(false)
+    setSleepMode({ kind: 'off' })
+    if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
+  }, [flushProgress, setSleepMode])
+
   const downloadChapter = useCallback(async (forBook: BookDetail, index: number) => {
     const chapter = forBook.chapters[index]
     if (!chapter) return
@@ -586,6 +621,7 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
     playIdentifier,
     playChapter,
     toggle,
+    stop,
     seek,
     next,
     previous,

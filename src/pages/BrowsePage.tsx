@@ -66,6 +66,8 @@ export default function BrowsePage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [retryNonce, setRetryNonce] = useState(0)
+  const [endReached, setEndReached] = useState(false)
+  const loadingMoreRef = useRef(false)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const loadMoreRef = useRef<() => void>(() => {})
 
@@ -85,6 +87,10 @@ export default function BrowsePage() {
 
   useEffect(() => {
     const controller = new AbortController()
+    // New filter set = fresh list: start at the top (the previous page's
+    // scroll position would otherwise carry into these results).
+    setEndReached(false)
+    window.scrollTo(0, 0)
     setLoading(true)
     setError(null)
     searchBooks({ query, genre, source, language, sort, page: 1, rows: ROWS, signal: controller.signal })
@@ -107,38 +113,61 @@ export default function BrowsePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtersKey])
 
-  const hasMore = books.length < total
+  // `total` is IA's unfiltered count, so filtered pages can run dry first:
+  // an empty fetched page means the list is truly exhausted, whatever total says.
+  const hasMore = !endReached && books.length < total
 
   const loadMore = useCallback(() => {
-    if (loading || loadingMore || !hasMore) return
+    // Ref lock, not just state: concurrent scroll triggers fire before state
+    // updates land, and would otherwise fetch + append the same page twice.
+    if (loading || loadingMoreRef.current || !hasMore) return
+    loadingMoreRef.current = true
     const nextPage = page + 1
     setLoadingMore(true)
     searchBooks({ query, genre, source, language, sort, page: nextPage, rows: ROWS })
       .then((result) => {
-        setBooks((prev) => [...prev, ...result.books])
+        setBooks((prev) => {
+          const seen = new Set(prev.map((b) => b.identifier))
+          return [...prev, ...result.books.filter((b) => !seen.has(b.identifier))]
+        })
         setTotal(result.total)
         setPage(nextPage)
+        setError(null)
+        if (result.books.length === 0) setEndReached(true)
       })
       .catch(() => setError('Could not load more books. Use Load more to retry.'))
-      .finally(() => setLoadingMore(false))
-  }, [genre, hasMore, language, loading, loadingMore, page, query, sort, source])
+      .finally(() => {
+        loadingMoreRef.current = false
+        setLoadingMore(false)
+      })
+  }, [genre, hasMore, language, loading, page, query, sort, source])
 
   useEffect(() => {
     loadMoreRef.current = loadMore
   }, [loadMore])
 
+  // Plain proximity check, no auto-scrolling: whenever the end of the list
+  // approaches the viewport we fetch exactly one more page (the ref lock in
+  // loadMore makes concurrent triggers harmless), and fetching stops for
+  // good once a page comes back empty (endReached).
+  const sentinelNearViewport = useCallback(() => {
+    const sentinel = sentinelRef.current
+    return !!sentinel && sentinel.getBoundingClientRect().top <= window.innerHeight + 600
+  }, [])
+
   useEffect(() => {
-    const node = sentinelRef.current
-    if (!node) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) loadMoreRef.current()
-      },
-      { rootMargin: '400px' },
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [loading, books.length])
+    const onScroll = () => {
+      if (sentinelNearViewport()) loadMoreRef.current()
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [sentinelNearViewport])
+
+  // After the first load and after each append, keep filling while the
+  // sentinel is still near the viewport (short pages, jump-to-bottom).
+  useEffect(() => {
+    if (sentinelNearViewport()) loadMoreRef.current()
+  }, [books.length, loading, loadingMore, sentinelNearViewport])
 
   const clearFilters = () => {
     setParams(new URLSearchParams(), { replace: true })
