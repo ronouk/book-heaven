@@ -159,7 +159,7 @@ export default function LibraryPage() {
               to="/browse"
               className="flex min-h-12 items-center rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
-              Browse Free Catalog
+              Browse Catalog
             </Link>
           )}
         </div>

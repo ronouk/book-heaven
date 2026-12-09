@@ -39,10 +39,11 @@ catalogRouter.get('/search', async (req, res, next) => {
     const rows = Math.min(50, Math.max(1, Number.parseInt(req.query.rows ?? '24', 10) || 24))
     const genre = typeof req.query.genre === 'string' ? req.query.genre.replace(/"/g, '') : ''
 
-    const parts = ['mediatype:audio', 'format:MP3']
+    const parts = ['mediatype:audio', 'format:MP3', 'creator:[* TO *]', 'subject:[* TO *]']
     if (source === 'librivox') parts.push('collection:librivoxaudio')
     if (source === 'gutenberg') parts.push('collection:gutenberg')
-    if (source === 'archive') parts.push('-collection:librivoxaudio')
+    if (source === 'archive') parts.push('collection:audio_bookspoetry', '-collection:librivoxaudio')
+    if (source === 'all') parts.push('(collection:librivoxaudio OR collection:gutenberg OR collection:audio_bookspoetry)')
     if (language !== 'all') parts.push(LANGUAGE_QUERY[language])
     if (genre) parts.push(`subject:("${genre}")`)
     const cleaned = escapeSolrText(query)

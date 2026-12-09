@@ -147,7 +147,7 @@ export default function BrowsePage() {
   return (
     <>
       <h1 className="font-serif text-3xl font-bold">
-        {query ? `Results for “${query}”` : 'Browse Free Audiobooks'}
+        {query ? `Results for “${query}”` : 'Browse Audiobooks'}
       </h1>
       {!loading && !error && (
         <p className="tabular mt-1 text-sm text-secondary">

@@ -16,7 +16,7 @@ export default function SearchBar({
   const [value, setValue] = useState(() => params.get('q') ?? '')
   const navigate = useNavigate()
   const timer = useRef<number | null>(null)
-  const firstRun = useRef(true)
+  const prevValue = useRef(value)
 
   const go = (query: string) => {
     const q = query.trim()
@@ -24,10 +24,10 @@ export default function SearchBar({
   }
 
   useEffect(() => {
-    if (firstRun.current) {
-      firstRun.current = false
-      return
-    }
+    // Skip unchanged values: this also makes the mount/StrictMode-replay pass a
+    // no-op, so a direct page load doesn't navigate away to /browse.
+    if (value === prevValue.current) return
+    prevValue.current = value
     if (timer.current) window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => go(value), 400)
     return () => {

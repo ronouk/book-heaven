@@ -102,12 +102,12 @@ export default function BookDetailPage() {
     return (
       <section className="mx-auto flex max-w-xl flex-col items-start gap-3 py-16">
         <h1 className="font-serif text-3xl font-bold">Book not found</h1>
-        <p className="text-secondary">This title is no longer available in the free catalog.</p>
+        <p className="text-secondary">This title is no longer available in the catalog.</p>
         <Link
           to="/browse"
           className="flex min-h-12 items-center rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
         >
-          Browse Free Catalog
+          Browse Catalog
         </Link>
       </section>
     )

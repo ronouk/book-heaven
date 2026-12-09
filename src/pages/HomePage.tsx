@@ -6,7 +6,6 @@ import { searchBooks, type BookSummary } from '../lib/archive'
 import { cn } from '../lib/cn'
 import BookCard from '../components/BookCard'
 import HomeStatsStrip from '../components/HomeStatsStrip'
-import { BookRowSkeleton } from '../components/Skeletons'
 
 const GENRES = [
   'Fiction',
@@ -44,10 +43,14 @@ function Section({
   )
 }
 
-function Carousel({ loader }: { loader: (signal: AbortSignal) => Promise<BookSummary[]> }) {
+const GRID_INITIAL_COUNT = 8
+const GRID_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4'
+
+function BookGrid({ loader }: { loader: (signal: AbortSignal) => Promise<BookSummary[]> }) {
   const [books, setBooks] = useState<BookSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [retryNonce, setRetryNonce] = useState(0)
+  const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -79,18 +82,42 @@ function Carousel({ loader }: { loader: (signal: AbortSignal) => Promise<BookSum
     )
   }
 
-  if (!books) return <BookRowSkeleton />
-
-  return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-2 snap-x">
-      <div className="flex gap-4">
-        {books.map((book) => (
-          <div key={book.identifier} className="w-36 shrink-0 snap-start sm:w-44">
-            <BookCard book={book} />
+  if (!books) {
+    return (
+      <div className={GRID_CLASS} role="status" aria-label="Loading books">
+        {Array.from({ length: GRID_INITIAL_COUNT }).map((_, i) => (
+          <div key={i} className="flex flex-col gap-2">
+            <div className="aspect-[2/3] w-full animate-pulse rounded-xl bg-elevated" />
+            <div className="h-4 w-3/4 animate-pulse rounded bg-elevated" />
+            <div className="h-3 w-1/2 animate-pulse rounded bg-elevated" />
           </div>
         ))}
       </div>
-    </div>
+    )
+  }
+
+  const visible = expanded ? books : books.slice(0, GRID_INITIAL_COUNT)
+
+  return (
+    <>
+      <div className={GRID_CLASS}>
+        {visible.map((book) => (
+          <BookCard key={book.identifier} book={book} />
+        ))}
+      </div>
+      {books.length > GRID_INITIAL_COUNT && (
+        <div className="mt-6 text-center">
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="min-h-11 rounded-full border border-subtle bg-surface px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+          >
+            {expanded ? 'Show less' : 'Show more'}
+          </button>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -141,7 +168,7 @@ export default function HomePage() {
             to="/browse"
             className="flex min-h-12 items-center rounded-full border border-subtle bg-surface px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
-            Browse Free Catalog
+            Browse Catalog
           </Link>
         </div>
         {signInNotice && (
@@ -177,15 +204,15 @@ export default function HomePage() {
       </nav>
 
       <Section title="Trending Classics" viewAllTo="/browse">
-        <Carousel
-          loader={(signal) => searchBooks({ sort: 'popular', rows: 12, signal }).then((r) => r.books)}
+        <BookGrid
+          loader={(signal) => searchBooks({ sort: 'popular', rows: 24, signal }).then((r) => r.books)}
         />
       </Section>
 
       <Section title="New LibriVox Releases" viewAllTo="/browse?source=librivox">
-        <Carousel
+        <BookGrid
           loader={(signal) =>
-            searchBooks({ source: 'librivox', sort: 'newest', rows: 12, signal }).then((r) => r.books)
+            searchBooks({ source: 'librivox', sort: 'newest', rows: 24, signal }).then((r) => r.books)
           }
         />
       </Section>

@@ -157,12 +157,14 @@ export async function searchBooks({
   rows = 24,
   signal,
 }: SearchParams): Promise<{ books: BookSummary[]; total: number }> {
-  // format:MP3 excludes mediatype:audio items with no playable MP3 files
-  // (e.g. .m4b-only lectures) that would otherwise open as unavailable books.
-  const parts = ['mediatype:audio', 'format:MP3']
+  // Books only: format:MP3 excludes audioless items; creator/subject must exist;
+  // and the source is restricted to book collections so podcasts, sermons,
+  // music, and random voice recordings never appear as "books".
+  const parts = ['mediatype:audio', 'format:MP3', 'creator:[* TO *]', 'subject:[* TO *]']
   if (source === 'librivox') parts.push('collection:librivoxaudio')
   if (source === 'gutenberg') parts.push('collection:gutenberg')
-  if (source === 'archive') parts.push('-collection:librivoxaudio')
+  if (source === 'archive') parts.push('collection:audio_bookspoetry', '-collection:librivoxaudio')
+  if (source === 'all') parts.push('(collection:librivoxaudio OR collection:gutenberg OR collection:audio_bookspoetry)')
   if (language !== 'all') parts.push(LANGUAGE_QUERY[language])
   if (genre) parts.push(`subject:("${genre.replace(/"/g, '')}")`)
   const cleaned = escapeSolrText(query)
@@ -185,9 +187,7 @@ export async function searchBooks({
   if (!res.ok) throw new Error(`Archive search failed (${res.status})`)
   const data = (await res.json()) as { response: { numFound: number; docs: IaSearchDoc[] } }
 
-  return {
-    total: data.response.numFound,
-    books: data.response.docs.map((doc) => ({
+  const books = data.response.docs.map((doc) => ({
       identifier: doc.identifier,
       title: doc.title ?? 'Untitled',
       author: toStringList(doc.creator).join(', ') || 'Unknown author',
@@ -197,7 +197,12 @@ export async function searchBooks({
       rating: doc.avg_rating ?? null,
       collections: doc.collection ?? [],
       subjects: toStringList(doc.subject).flatMap((s) => s.split(';')).map((s) => s.trim()).filter(Boolean),
-    })),
+    }))
+  // Belt-and-braces alongside the query filters: never list a book with no
+  // author or no category, even if the search index lags behind.
+  return {
+    total: data.response.numFound,
+    books: books.filter((b) => b.author !== 'Unknown author' && b.subjects.length > 0),
   }
 }
 
@@ -218,11 +223,11 @@ interface IaMetadata {
   metadata?: {
     title?: string
     creator?: string | string[]
-    description?: string
+    description?: string | string[]
     date?: string
     year?: string
     language?: string
-    subject?: string
+    subject?: string | string[]
   }
   files?: IaFile[]
 }
@@ -297,23 +302,33 @@ export function fetchBook(identifier: string): Promise<BookDetail> {
 
   const promise = (async () => {
     const fetchMetadata = async (): Promise<IaMetadata> => {
-      const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`)
+      const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`, {
+        signal: AbortSignal.timeout(20000),
+      })
       if (res.status === 404) throw new Error('Book not found')
       if (!res.ok) throw new Error(`Book lookup failed (${res.status})`)
       return (await res.json()) as IaMetadata
     }
-    let data: IaMetadata
-    try {
-      data = await fetchMetadata()
-    } catch (err) {
-      // A removed item (404) stays not-found; one retry absorbs transient IA/network failures.
-      if ((err as Error).message === 'Book not found') throw err
-      data = await fetchMetadata()
+    // IA throttles and stalls intermittently; retry with backoff (a removed
+    // item's 404 stays not-found immediately).
+    let data: IaMetadata | null = null
+    let lastError: unknown = null
+    for (let attempt = 0; attempt < 3 && data === null; attempt++) {
+      try {
+        data = await fetchMetadata()
+      } catch (err) {
+        if ((err as Error).message === 'Book not found') throw err
+        lastError = err
+        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)))
+      }
     }
+    if (data === null) throw lastError instanceof Error ? lastError : new Error('Book lookup failed')
     if (!data.metadata || !data.server || !data.dir) {
       throw new Error('Book not found')
     }
-    const description = stripHtml(data.metadata.description ?? '')
+    const description = stripHtml(
+      Array.isArray(data.metadata.description) ? data.metadata.description.join('\n') : (data.metadata.description ?? ''),
+    )
     const narratorMatch = description.match(/(?:read by|narrated by)\s+([^.;\n]+)/i)
     const chapters = normalizeChapters(data.files ?? [], data.server, data.dir)
     if (chapters.length === 0) throw new Error('Book not found')
@@ -324,8 +339,8 @@ export function fetchBook(identifier: string): Promise<BookDetail> {
       narrator: narratorMatch ? narratorMatch[1].trim() : null,
       year: data.metadata.year ?? data.metadata.date?.slice(0, 4) ?? null,
       description,
-      subjects: (data.metadata.subject ?? '')
-        .split(';')
+      subjects: toStringList(data.metadata.subject)
+        .flatMap((s) => s.split(';'))
         .map((s) => s.trim())
         .filter((s) => s && !['librivox', 'audiobook', 'audiobooks'].includes(s.toLowerCase())),
       language: data.metadata.language ?? null,
