@@ -1,0 +1,77 @@
+import { useEffect, useRef, useState } from 'react'
+import { Search, X } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { cn } from '../lib/cn'
+
+export default function SearchBar({
+  className,
+  autoFocus = false,
+  onSubmitted,
+}: {
+  className?: string
+  autoFocus?: boolean
+  onSubmitted?: () => void
+}) {
+  const [params] = useSearchParams()
+  const [value, setValue] = useState(() => params.get('q') ?? '')
+  const navigate = useNavigate()
+  const timer = useRef<number | null>(null)
+  const firstRun = useRef(true)
+
+  const go = (query: string) => {
+    const q = query.trim()
+    navigate(q ? `/browse?q=${encodeURIComponent(q)}` : '/browse')
+  }
+
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false
+      return
+    }
+    if (timer.current) window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => go(value), 400)
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current)
+    }
+    // go changes identity each render; value is the intended trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value])
+
+  const clear = () => {
+    setValue('')
+    go('')
+    onSubmitted?.()
+  }
+
+  return (
+    <div className={cn('relative w-full', className)}>
+      <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
+      <input
+        type="search"
+        value={value}
+        autoFocus={autoFocus}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            go(value)
+            onSubmitted?.()
+          }
+        }}
+        placeholder="Search free audiobooks…"
+        aria-label="Search free audiobooks"
+        className="h-11 w-full rounded-full border border-subtle bg-elevated pr-10 pl-10 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={clear}
+          aria-label="Clear search"
+          className="absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted transition hover:text-primary"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,276 @@
+import { useMemo, useState } from 'react'
+import { Check, Clock, Play, RotateCcw, Search, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { formatDurationLong } from '../lib/format'
+import { useAllProgress } from '../lib/listening'
+import { setShelf, useAllShelves, type ShelfStatus, type StoredBook } from '../lib/localShelves'
+import { formatDateLong, progressPercent, watchedSeconds } from '../lib/stats'
+import { usePlayer } from '../player/PlayerContext'
+import { cn } from '../lib/cn'
+import BookCover from '../components/BookCover'
+
+const TABS: Array<{ status: ShelfStatus; label: string }> = [
+  { status: 'CURRENTLY_READING', label: 'Currently Reading' },
+  { status: 'WANT_TO_READ', label: 'Want to Read' },
+  { status: 'FINISHED_READING', label: 'Finished' },
+]
+
+type SortMode = 'recent' | 'title' | 'author'
+
+function shelfMeta(book: StoredBook) {
+  return {
+    identifier: book.identifier,
+    title: book.title,
+    author: book.author,
+    coverUrl: book.coverUrl,
+    genres: book.genres,
+    totalChapters: book.totalChapters,
+  }
+}
+
+export default function LibraryPage() {
+  const shelves = useAllShelves()
+  const allProgress = useAllProgress()
+  const player = usePlayer()
+  const [tab, setTab] = useState<ShelfStatus>('CURRENTLY_READING')
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<SortMode>('recent')
+  const [playError, setPlayError] = useState<string | null>(null)
+
+  const progressById = useMemo(
+    () => new Map(allProgress.map((progress) => [progress.identifier, progress])),
+    [allProgress],
+  )
+
+  const counts = useMemo(() => {
+    const result: Record<ShelfStatus, number> = {
+      CURRENTLY_READING: 0,
+      WANT_TO_READ: 0,
+      FINISHED_READING: 0,
+    }
+    for (const book of shelves) result[book.status] += 1
+    return result
+  }, [shelves])
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const filtered = shelves.filter(
+      (book) =>
+        book.status === tab &&
+        (!q || book.title.toLowerCase().includes(q) || book.author.toLowerCase().includes(q)),
+    )
+    if (sort === 'title') return [...filtered].sort((a, b) => a.title.localeCompare(b.title))
+    if (sort === 'author') return [...filtered].sort((a, b) => a.author.localeCompare(b.author) || a.title.localeCompare(b.title))
+    return filtered
+  }, [shelves, tab, query, sort])
+
+  const play = (identifier: string) => {
+    setPlayError(null)
+    void player.playIdentifier(identifier).catch(() => {
+      setPlayError('Could not start playback. Check your connection and try again.')
+    })
+  }
+
+  const bookUrl = (identifier: string) => `/book/${encodeURIComponent(identifier)}`
+
+  return (
+    <>
+      <section className="pt-4 md:pt-8">
+        <h1 className="font-serif text-3xl font-bold md:text-4xl">My Library</h1>
+        <p className="mt-2 text-sm text-secondary">
+          Your shelves on this device. Sign-in sync arrives with the backend in Step 7.
+        </p>
+      </section>
+
+      {playError && (
+        <p className="mt-4 rounded-xl border border-subtle bg-surface px-4 py-3 text-sm text-streak" role="alert">
+          {playError}
+        </p>
+      )}
+
+      <div className="mt-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex gap-2 overflow-x-auto" role="tablist" aria-label="Library shelves">
+          {TABS.map(({ status, label }) => (
+            <button
+              key={status}
+              type="button"
+              role="tab"
+              aria-selected={tab === status}
+              onClick={() => setTab(status)}
+              className={cn(
+                'tabular flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition',
+                tab === status
+                  ? 'border-accent bg-accent text-white'
+                  : 'border-subtle bg-surface text-secondary hover:text-primary',
+              )}
+            >
+              {label}
+              <span className={cn('rounded-full px-1.5 text-xs', tab === status ? 'bg-white/20' : 'bg-elevated')}>
+                {counts[status]}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-2">
+          <div className="relative flex-1 md:w-56 md:flex-none">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search my library…"
+              aria-label="Search my library"
+              className="h-11 w-full rounded-full border border-subtle bg-surface pr-3 pl-9 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+          </div>
+          <label className="sr-only" htmlFor="library-sort">
+            Sort library
+          </label>
+          <select
+            id="library-sort"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as SortMode)}
+            className="h-11 shrink-0 rounded-full border border-subtle bg-surface px-3 text-sm text-primary focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none"
+          >
+            <option value="recent">Recently updated</option>
+            <option value="title">Title A–Z</option>
+            <option value="author">Author A–Z</option>
+          </select>
+        </div>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="mt-8 flex flex-col items-start gap-3 rounded-2xl border border-subtle bg-surface px-5 py-8">
+          <h2 className="font-serif text-xl font-bold">
+            {query.trim() ? 'No books match your search' : 'Nothing here yet'}
+          </h2>
+          <p className="text-sm text-secondary">
+            {query.trim()
+              ? 'Try a different title or author.'
+              : tab === 'CURRENTLY_READING'
+                ? 'Press play on any book and it will land here automatically.'
+                : tab === 'WANT_TO_READ'
+                  ? 'Add books to Want to Read from their book page.'
+                  : 'Finished books will appear here with their listening time.'}
+          </p>
+          {!query.trim() && (
+            <Link
+              to="/browse"
+              className="flex min-h-12 items-center rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            >
+              Browse Free Catalog
+            </Link>
+          )}
+        </div>
+      ) : (
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+          {visible.map((book) => {
+            const progress = progressById.get(book.identifier) ?? null
+            const percent = progressPercent(progress)
+            const listened = watchedSeconds(progress)
+            return (
+              <li
+                key={book.identifier}
+                className="flex gap-4 rounded-2xl border border-subtle bg-surface p-4"
+              >
+                <Link to={bookUrl(book.identifier)} className="w-20 shrink-0 overflow-hidden rounded-lg sm:w-24">
+                  <BookCover identifier={book.identifier} title={book.title} author={book.author} />
+                </Link>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <Link to={bookUrl(book.identifier)} className="min-w-0">
+                    <span className="block truncate font-serif text-lg leading-snug font-bold">{book.title}</span>
+                    <span className="block truncate text-xs text-secondary">{book.author}</span>
+                  </Link>
+
+                  {book.status === 'CURRENTLY_READING' && progress && (
+                    <div className="mt-3">
+                      <div
+                        className="h-2 overflow-hidden rounded-full bg-elevated"
+                        role="progressbar"
+                        aria-valuenow={percent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`${percent}% listened`}
+                      >
+                        <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+                      </div>
+                      <p className="tabular mt-1.5 text-xs text-muted">
+                        Chapter {progress.currentChapter + 1} of {progress.totalChapters} • {percent}%
+                      </p>
+                    </div>
+                  )}
+
+                  {book.status === 'FINISHED_READING' && (
+                    <p className="tabular mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                      <span>Finished {formatDateLong(book.updatedAt)}</span>
+                      {listened > 0 && (
+                        <>
+                          <span aria-hidden="true">•</span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" /> {formatDurationLong(listened)} listened
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  )}
+
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                    {book.status === 'CURRENTLY_READING' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => play(book.identifier)}
+                          className="flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
+                        >
+                          <Play className="h-4 w-4 fill-current" /> Resume
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShelf(shelfMeta(book), 'FINISHED_READING')}
+                          className="flex min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                        >
+                          <Check className="h-4 w-4" /> Mark finished
+                        </button>
+                      </>
+                    )}
+                    {book.status === 'WANT_TO_READ' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShelf(shelfMeta(book), 'CURRENTLY_READING')
+                          play(book.identifier)
+                        }}
+                        className="flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
+                      >
+                        <Play className="h-4 w-4 fill-current" /> Start reading
+                      </button>
+                    )}
+                    {book.status === 'FINISHED_READING' && (
+                      <button
+                        type="button"
+                        onClick={() => play(book.identifier)}
+                        className="flex min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                      >
+                        <RotateCcw className="h-4 w-4" /> Listen again
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShelf(shelfMeta(book), null)}
+                      aria-label={`Remove ${book.title} from library`}
+                      title="Remove from library"
+                      className="ml-auto flex h-11 w-11 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak"
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </>
+  )
+}

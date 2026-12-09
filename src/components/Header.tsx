@@ -1,0 +1,181 @@
+import { useState } from 'react'
+import { Download, LogOut, Moon, Search, Sun, UserRound } from 'lucide-react'
+import { Link, NavLink } from 'react-router-dom'
+import { usePwaInstall } from '../hooks/usePwaInstall'
+import { useTheme } from '../hooks/useTheme'
+import { logout, startGoogleSignIn, useAuth } from '../lib/auth'
+import { cn } from '../lib/cn'
+import Logo from './Logo'
+import SearchBar from './SearchBar'
+
+const DESKTOP_LINKS = [
+  { to: '/', label: 'Discover', end: true },
+  { to: '/browse', label: 'Browse', end: false },
+  { to: '/library', label: 'My Library', end: false },
+  { to: '/stats', label: 'Stats', end: false },
+]
+
+export default function Header() {
+  const { theme, toggleTheme } = useTheme()
+  const { canInstall, promptInstall } = usePwaInstall()
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  const { user, firebaseConfigured, loading: authLoading } = useAuth()
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [signInNotice, setSignInNotice] = useState<string | null>(null)
+
+  const handleSignIn = () => {
+    if (authLoading) return
+    if (!firebaseConfigured) {
+      setSignInNotice('Google sign-in is not configured yet. Fill in src/lib/firebaseConfig.ts with your Firebase web app config.')
+      return
+    }
+    void startGoogleSignIn().then((result) => {
+      if (!result.ok && result.error) setSignInNotice(`Sign-in failed: ${result.error}`)
+    })
+  }
+
+  const handleLogout = () => {
+    setUserMenuOpen(false)
+    void logout()
+  }
+
+  const iconButton =
+    'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary'
+
+  return (
+    <header className="glass sticky top-0 z-40 border-b border-subtle">
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-4 md:h-16 md:gap-4">
+        <Link to="/" className="flex min-h-11 items-center gap-2.5" aria-label="Book Heaven home">
+          <Logo className="h-8" />
+          <span className="font-serif text-lg font-bold whitespace-nowrap text-primary">Book Heaven</span>
+        </Link>
+
+        <SearchBar className="mx-auto hidden max-w-xl flex-1 md:block" />
+
+        <nav className="ml-auto hidden items-center gap-1 lg:flex" aria-label="Primary">
+          {DESKTOP_LINKS.map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end={link.end}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-11 items-center rounded-full px-3 text-sm font-medium transition',
+                  isActive ? 'text-accent' : 'text-secondary hover:bg-elevated hover:text-primary',
+                )
+              }
+            >
+              {link.label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-1 lg:ml-0">
+          <button
+            type="button"
+            onClick={() => setMobileSearchOpen((open) => !open)}
+            aria-label="Toggle search"
+            aria-expanded={mobileSearchOpen}
+            className={cn(iconButton, 'md:hidden')}
+          >
+            <Search className="h-5 w-5" />
+          </button>
+
+          {canInstall && (
+            <button
+              type="button"
+              onClick={promptInstall}
+              className="flex h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-accent transition hover:bg-elevated max-sm:px-2"
+            >
+              <Download className="h-5 w-5" />
+              <span className="hidden sm:inline">Install app</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className={iconButton}
+          >
+            {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+
+          {user ? (
+            <div
+              className="relative"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setUserMenuOpen(false)
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+                aria-label={`Account menu for ${user.name ?? user.email ?? 'your account'}`}
+                className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-subtle bg-elevated transition hover:border-accent"
+              >
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="text-sm font-bold text-accent">
+                    {(user.name ?? user.email ?? '?').trim().charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </button>
+              {userMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute top-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl border border-subtle bg-surface p-4 shadow-xl"
+                >
+                  <p className="truncate text-sm font-semibold">{user.name ?? 'Book Heaven member'}</p>
+                  {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
+                  <p className="tabular mt-3 text-xs text-secondary">
+                    Daily goal: {user.preferences.dailyMinutes} mins • Yearly: {user.preferences.yearlyBooks} books
+                  </p>
+                  <Link
+                    to="/stats"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="mt-3 flex min-h-11 items-center rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                  >
+                    My statistics
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-full px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                  >
+                    <LogOut className="h-4 w-4" /> Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSignIn}
+              title="Sign in with Google"
+              aria-label="Sign in with Google"
+              className={cn(iconButton, 'border border-subtle bg-elevated')}
+            >
+              <UserRound className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {signInNotice && (
+        <p className="border-t border-subtle px-4 py-2 text-xs text-secondary" role="status">
+          {signInNotice}
+        </p>
+      )}
+
+      {mobileSearchOpen && (
+        <div className="border-t border-subtle px-4 py-3 md:hidden">
+          <SearchBar autoFocus onSubmitted={() => setMobileSearchOpen(false)} />
+        </div>
+      )}
+    </header>
+  )
+}

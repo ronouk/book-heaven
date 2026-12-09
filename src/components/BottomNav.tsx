@@ -1,0 +1,38 @@
+import { BarChart3, BookAudio, Compass, Home } from 'lucide-react'
+import { NavLink } from 'react-router-dom'
+import { cn } from '../lib/cn'
+
+const TABS = [
+  { to: '/', label: 'Home', icon: Home, end: true },
+  { to: '/browse', label: 'Browse', icon: Compass, end: false },
+  { to: '/library', label: 'Library', icon: BookAudio, end: false },
+  { to: '/stats', label: 'Stats', icon: BarChart3, end: false },
+]
+
+export default function BottomNav() {
+  return (
+    <nav
+      className="glass fixed inset-x-0 bottom-0 z-40 h-[60px] border-t border-subtle pb-[env(safe-area-inset-bottom)] md:hidden"
+      aria-label="Mobile"
+    >
+      <div className="grid h-full grid-cols-4">
+        {TABS.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              cn(
+                'flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition',
+                isActive ? 'text-accent' : 'text-muted hover:text-primary',
+              )
+            }
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  )
+}

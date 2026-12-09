@@ -1,0 +1,62 @@
+// SQLite for local dev; switch provider to "postgresql" and DATABASE_URL for production.
+// Shelf status is a plain String (not an enum) because Prisma's SQLite connector has no enum support.
+// Allowed values: WANT_TO_READ | CURRENTLY_READING | FINISHED_READING
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  firebaseUid  String?  @unique
+  email        String?
+  name         String?
+  avatarUrl    String?
+  dailyMinutes Int      @default(15)
+  yearlyBooks  Int      @default(12)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  books        UserBook[]
+  logs         ListeningLog[]
+}
+
+model UserBook {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  identifier            String
+  title                 String
+  author                String
+  coverUrl              String    @default("")
+  genresJson            String    @default("[]")
+  status                String    @default("CURRENTLY_READING")
+  totalChapters         Int       @default(0)
+  totalDurationSeconds  Float     @default(0)
+  currentChapter        Int       @default(0)
+  currentSeconds        Float     @default(0)
+  chapterWatchedJson    String    @default("{}")
+  finishedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([userId, identifier])
+  @@index([userId, status])
+}
+
+model ListeningLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      String // local YYYY-MM-DD from the client device
+  seconds   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
