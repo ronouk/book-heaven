@@ -30,11 +30,26 @@ if command -v apt-get >/dev/null 2>&1; then
   apt-get install -y -qq ca-certificates curl git nginx certbot python3-certbot-nginx
 elif command -v dnf >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then
   PM=dnf; command -v dnf >/dev/null 2>&1 || PM=yum
-  ${PM} install -y -q ca-certificates curl git nginx
-  # Certbot lives in EPEL on RHEL-family distros (AlmaLinux/Rocky/CentOS).
-  ${PM} install -y -q epel-release || true
-  ${PM} install -y -q certbot python3-certbot-nginx \
-    || echo "WARN: certbot install failed — install it manually later (see README)" >&2
+  # A host with a broken third-party repo (e.g. Passenger with a bad GPG
+  # signature) makes dnf abort every install; retry with it excluded for
+  # this transaction only — the repo itself is left untouched.
+  pm_install() {
+    ${PM} install -y -q "$@" || ${PM} install -y -q --disablerepo='*passenger*' "$@"
+  }
+  # Only install what is missing — this may be a shared host with some of
+  # these already serving other sites.
+  MISSING=()
+  command -v git >/dev/null 2>&1 || MISSING+=(git)
+  command -v curl >/dev/null 2>&1 || MISSING+=(curl)
+  [ -f /etc/pki/tls/certs/ca-bundle.crt ] || MISSING+=(ca-certificates)
+  command -v nginx >/dev/null 2>&1 || MISSING+=(nginx)
+  if [ "${#MISSING[@]}" -gt 0 ]; then pm_install "${MISSING[@]}"; fi
+  # Certbot lives in EPEL on RHEL-family distros; only needed for the HTTPS step.
+  if ! command -v certbot >/dev/null 2>&1; then
+    pm_install epel-release || true
+    pm_install certbot python3-certbot-nginx \
+      || echo "WARN: certbot install failed — install it manually later (see README)" >&2
+  fi
 else
   echo "ERROR: no supported package manager (apt-get/dnf/yum) found on this system." >&2
   exit 1
@@ -47,13 +62,31 @@ fi
 echo "== Node.js 22 =="
 NODE_MAJOR="$(node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/' || true)"
 if [ "${NODE_MAJOR}" != "22" ]; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-  apt-get install -y -qq nodejs
+  # Official tarball instead of a distro repo: identical on apt and dnf
+  # hosts, and immune to broken third-party repos on shared servers.
+  case "$(uname -m)" in
+    x86_64) NODE_ARCH=x64 ;;
+    aarch64|arm64) NODE_ARCH=arm64 ;;
+    *) echo "ERROR: unsupported architecture $(uname -m)" >&2; exit 1 ;;
+  esac
+  NODE_VER="v22.14.0"
+  TMP_TAR="$(mktemp)"
+  curl -fsSL "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-linux-${NODE_ARCH}.tar.gz" -o "${TMP_TAR}"
+  mkdir -p /usr/local/lib/nodejs
+  tar -xzf "${TMP_TAR}" -C /usr/local/lib/nodejs --strip-components=1
+  rm -f "${TMP_TAR}"
+  ln -sf /usr/local/lib/nodejs/bin/node /usr/local/bin/node
+  ln -sf /usr/local/lib/nodejs/bin/npm /usr/local/bin/npm
+  ln -sf /usr/local/lib/nodejs/bin/npx /usr/local/bin/npx
+  ln -sf /usr/local/lib/nodejs/bin/corepack /usr/local/bin/corepack
+  hash -r
 fi
 node -v
 
 echo "== PM2 =="
 command -v pm2 >/dev/null 2>&1 || npm install -g pm2
+# The app user runs PM2 by name; make the global binary reachable via /usr/local/bin.
+ln -sf "$(npm prefix -g)/bin/pm2" /usr/local/bin/pm2
 
 echo "== App user and directories =="
 id "${APP_USER}" >/dev/null 2>&1 || useradd -m -s /bin/bash "${APP_USER}"
@@ -88,11 +121,18 @@ run_app "cd '${SERVER_DIR}' && npm ci"
 run_app "cd '${SERVER_DIR}' && DATABASE_URL='${DATABASE_URL}' npx prisma generate && DATABASE_URL='${DATABASE_URL}' npx prisma db push"
 
 echo "== Nginx =="
-cp "${SERVER_DIR}/deploy/nginx/bookheaven-server.conf" /etc/nginx/sites-available/bookheaven-server
-ln -sf /etc/nginx/sites-available/bookheaven-server /etc/nginx/sites-enabled/bookheaven-server
+# One extra server block for this domain only; other sites are untouched.
+# Debian-style Nginx includes sites-enabled/; stock RHEL Nginx includes
+# conf.d/ instead — install wherever this host's nginx.conf actually loads.
+if grep -q "sites-enabled" /etc/nginx/nginx.conf 2>/dev/null; then
+  cp "${SERVER_DIR}/deploy/nginx/bookheaven-server.conf" /etc/nginx/sites-available/bookheaven-server
+  ln -sf /etc/nginx/sites-available/bookheaven-server /etc/nginx/sites-enabled/bookheaven-server
+else
+  cp "${SERVER_DIR}/deploy/nginx/bookheaven-server.conf" /etc/nginx/conf.d/bookheaven-server.conf
+fi
 nginx -t
 systemctl enable -q nginx
-systemctl reload nginx
+systemctl reload-or-restart nginx
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
   ufw allow 'Nginx Full' || true
 fi

@@ -86,6 +86,19 @@ cp /var/lib/bookheaven/prod.db ~/bookheaven-backup-$(date +%F).db
 
 ## Troubleshooting
 
+- **`dnf` aborts on a repo GPG error (e.g. `passenger`):** a broken
+  third-party repo blocks *all* installs. The script retries with
+  `--disablerepo='*passenger*'` for its own transactions only (repo left
+  intact for the apps that need it). To fix the repo itself, refresh its
+  signing key from the vendor — or check `dnf repolist` for the repo id in
+  the error.
+- **Shared host / other sites:** our Nginx config is one extra `server`
+  block matched by `server_name bookheaven-server.innoviaedge.com`; Nginx
+  routes each domain to its own block, so existing sites are unaffected.
+  The script installs it into `sites-enabled/` (Debian-style) or `conf.d/`
+  (stock RHEL-style), whichever your `nginx.conf` includes, and Certbot's
+  `--nginx` only edits our block. If port 80 is already held by Apache
+  instead of Nginx, the Nginx step will fail to start — paste that error.
 - **Health check fails during deploy:** `sudo -u bookheaven pm2 logs` — most
   commonly a wrong `FIREBASE_PROJECT_ID`/`DATABASE_URL` in `deploy.sh` +
   `ecosystem.config.cjs` + `server/.env` (keep all three in sync), or the DB
