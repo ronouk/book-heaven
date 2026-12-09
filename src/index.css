@@ -51,6 +51,9 @@
 
 body {
   @apply bg-canvas text-primary font-sans antialiased;
+  /* clip (not hidden) blocks sideways pan without creating a scroll
+     container, so the sticky header keeps working. */
+  overflow-x: clip;
 }
 
 .tabular {
@@ -187,10 +190,21 @@ select:disabled {
   inset: 5px;
 }
 
-.menu-glow:hover::before,
+/* Hover glow only on devices with a real hover pointer: on touch screens
+   :hover sticks after a tap until the next tap, so the ring would glow
+   indefinitely. Focus glow stays for keyboard users (main.tsx blurs after
+   pointer clicks so it does not linger). */
+@media (hover: hover) and (pointer: fine) {
+  .menu-glow:hover::before,
+  .theme-toggle:hover::before {
+    opacity: 1;
+    animation-play-state: running;
+    filter: drop-shadow(0 0 4px var(--accent-primary));
+  }
+}
+
 .menu-glow:focus-visible::before,
 .menu-glow:focus-within::before,
-.theme-toggle:hover::before,
 .theme-toggle:focus-visible::before {
   opacity: 1;
   animation-play-state: running;
@@ -291,10 +305,15 @@ select:disabled {
     animation: none;
   }
 
-  .menu-glow:hover::before,
+  @media (hover: hover) and (pointer: fine) {
+    .menu-glow:hover::before,
+    .theme-toggle:hover::before {
+      opacity: 0.85;
+    }
+  }
+
   .menu-glow:focus-visible::before,
   .menu-glow:focus-within::before,
-  .theme-toggle:hover::before,
   .theme-toggle:focus-visible::before {
     opacity: 0.85;
   }

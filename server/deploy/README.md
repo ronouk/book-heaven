@@ -36,13 +36,47 @@ resurrection, and health-checks `127.0.0.1:4000/api/health`.
 
 ## 3. HTTPS
 
+**If the VPS runs Plesk** (look for `/etc/nginx/plesk.conf.d/`): Plesk already
+has a generated vhost for this domain and wins over any hand-written Nginx
+block — Certbot's `--nginx` authenticator will fail with a 404 from the Plesk
+docroot. Use Plesk instead; the deploy script detects Plesk and removes its
+own block:
+
+1. Remove any standalone block a previous run may have installed, then reload:
+   `rm -f /etc/nginx/conf.d/bookheaven-server.conf && nginx -t && systemctl reload nginx`
+2. In Plesk → Websites & Domains → `bookheaven-server.innoviaedge.com` →
+   **SSL/TLS**: issue a free Let's Encrypt certificate there (skip if the
+   domain already has a valid cert — check with
+   `curl -sv https://bookheaven-server.innoviaedge.com/ 2>&1 | grep issuer`).
+3. Same domain → **Apache & nginx Settings** → *Additional nginx directives* —
+   paste exactly this and save (Plesk regenerates the vhost with it; only
+   `/api/` is proxied, the domain root stays a normal Plesk site):
+
+   ```nginx
+   location /api/ {
+       proxy_pass http://127.0.0.1:4000;
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header X-Real-IP $remote_addr;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto $scheme;
+   }
+   ```
+
+**Otherwise (plain Nginx):**
+
 ```bash
 sudo certbot --nginx -d bookheaven-server.innoviaedge.com
+```
+
+Either way, verify:
+
+```bash
 curl https://bookheaven-server.innoviaedge.com/api/health
 # {"ok":true,"firebaseConfigured":true,"signedIn":false}
 ```
 
-Certbot also sets up automatic renewal (`certbot.timer`).
+Certbot/Plesk both handle automatic renewal.
 
 ## 4. Point the frontend at the API
 

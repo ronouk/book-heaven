@@ -42,9 +42,9 @@ export default function HomeStatsStrip() {
   }
 
   return (
-    <section className="mt-8 grid gap-3 md:grid-cols-[auto_1fr] md:items-stretch" aria-label="Your listening">
+    <section className="mt-8 grid grid-cols-1 gap-3 md:grid-cols-[auto_1fr] md:items-stretch" aria-label="Your listening">
       {user && (
-      <div className="flex items-center gap-3 rounded-2xl border border-subtle bg-surface px-4 py-3">
+      <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-subtle bg-surface px-4 py-3">
         <span className="relative flex h-10 w-10 shrink-0 items-center justify-center" aria-hidden="true">
           <svg viewBox="0 0 36 36" className="absolute inset-0 h-10 w-10 -rotate-90">
             <circle cx="18" cy="18" r={RING_RADIUS} fill="none" strokeWidth="3" className="stroke-elevated" />
@@ -62,7 +62,7 @@ export default function HomeStatsStrip() {
           </svg>
           <Flame className="h-5 w-5 text-streak" />
         </span>
-        <div>
+        <div className="min-w-0">
           <p className="tabular text-sm font-semibold">
             {streak.current} day{streak.current === 1 ? '' : 's'} streak
           </p>
@@ -72,7 +72,7 @@ export default function HomeStatsStrip() {
         </div>
         <Link
           to="/stats"
-          className="ml-2 flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
+          className="ml-2 flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
         >
           Stats <ArrowRight className="h-4 w-4" />
         </Link>
@@ -80,7 +80,7 @@ export default function HomeStatsStrip() {
       )}
 
       {continueBook && (
-        <div className="flex items-center gap-3 rounded-2xl border border-subtle bg-surface px-4 py-3">
+        <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-subtle bg-surface px-4 py-3">
           <Link
             to={`/book/${encodeURIComponent(continueBook.identifier)}`}
             className="w-11 shrink-0 overflow-hidden rounded-md"

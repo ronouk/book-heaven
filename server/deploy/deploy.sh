@@ -131,7 +131,13 @@ echo "== Nginx =="
 # One extra server block for this domain only; other sites are untouched.
 # Debian-style Nginx includes sites-enabled/; stock RHEL Nginx includes
 # conf.d/ instead — install wherever this host's nginx.conf actually loads.
-if grep -q "sites-enabled" /etc/nginx/nginx.conf 2>/dev/null; then
+if [ -d /etc/nginx/plesk.conf.d ]; then
+  # Plesk owns this Nginx and already has a vhost for our domain; a standalone
+  # block loses to Plesk's specific-IP listen. Remove ours if a previous run
+  # installed it, and proxy /api/ from the Plesk vhost instead (README steps).
+  rm -f /etc/nginx/conf.d/bookheaven-server.conf /etc/nginx/sites-enabled/bookheaven-server
+  echo "Plesk detected — using the Plesk vhost; proxy /api/ per server/deploy/README.md."
+elif grep -q "sites-enabled" /etc/nginx/nginx.conf 2>/dev/null; then
   cp "${SERVER_DIR}/deploy/nginx/bookheaven-server.conf" /etc/nginx/sites-available/bookheaven-server
   ln -sf /etc/nginx/sites-available/bookheaven-server /etc/nginx/sites-enabled/bookheaven-server
 else
@@ -163,5 +169,5 @@ done
 echo
 echo "Done. Remaining manual steps (see server/deploy/README.md):"
 echo "  1. Point DNS ${DOMAIN} -> this server's public IP."
-echo "  2. sudo certbot --nginx -d ${DOMAIN}   (HTTPS)"
+echo "  2. HTTPS: sudo certbot --nginx -d ${DOMAIN} (or Plesk SSL + /api/ proxy — see README)"
 echo "  3. GitHub repo variable VITE_API_BASE_URL=https://${DOMAIN}, then re-run the Pages workflow."
