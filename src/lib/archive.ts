@@ -82,6 +82,33 @@ export function coverFallbackUrl(identifier: string): string {
   return `https://covers.openlibrary.org/b/ia/${encodeURIComponent(identifier)}-L.jpg`
 }
 
+const openLibraryCoverCache = new Map<string, Promise<string | null>>()
+
+/**
+ * Last-resort cover lookup: Open Library search by title+author returns a
+ * cover_i (any-edition cover), which covers most LibriVox items that have
+ * no Archive.org thumbnail and no Open Library IA-id cover — no ISBN needed.
+ */
+export function fetchOpenLibraryCover(title: string, author: string): Promise<string | null> {
+  const key = `${title.trim().toLowerCase()}|${author.trim().toLowerCase()}`
+  const cached = openLibraryCoverCache.get(key)
+  if (cached) return cached
+  const promise = (async () => {
+    try {
+      const params = new URLSearchParams({ title, author, fields: 'cover_i', limit: '5' })
+      const res = await fetch(`https://openlibrary.org/search.json?${params.toString()}`)
+      if (!res.ok) return null
+      const data = (await res.json()) as { docs?: Array<{ cover_i?: number }> }
+      const doc = (data.docs ?? []).find((d) => typeof d.cover_i === 'number' && d.cover_i > 0)
+      return doc?.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : null
+    } catch {
+      return null
+    }
+  })()
+  openLibraryCoverCache.set(key, promise)
+  return promise
+}
+
 export function sourceLabel(book: Pick<BookSummary, 'collections'>): string {
   if (book.collections.includes('librivoxaudio')) return 'LibriVox'
   if (book.collections.includes('gutenberg')) return 'Project Gutenberg'
@@ -130,7 +157,9 @@ export async function searchBooks({
   rows = 24,
   signal,
 }: SearchParams): Promise<{ books: BookSummary[]; total: number }> {
-  const parts = ['mediatype:audio']
+  // format:MP3 excludes mediatype:audio items with no playable MP3 files
+  // (e.g. .m4b-only lectures) that would otherwise open as unavailable books.
+  const parts = ['mediatype:audio', 'format:MP3']
   if (source === 'librivox') parts.push('collection:librivoxaudio')
   if (source === 'gutenberg') parts.push('collection:gutenberg')
   if (source === 'archive') parts.push('-collection:librivoxaudio')
@@ -267,15 +296,27 @@ export function fetchBook(identifier: string): Promise<BookDetail> {
   if (cached) return cached
 
   const promise = (async () => {
-    const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`)
-    if (!res.ok) throw new Error(`Book lookup failed (${res.status})`)
-    const data = (await res.json()) as IaMetadata
+    const fetchMetadata = async (): Promise<IaMetadata> => {
+      const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`)
+      if (res.status === 404) throw new Error('Book not found')
+      if (!res.ok) throw new Error(`Book lookup failed (${res.status})`)
+      return (await res.json()) as IaMetadata
+    }
+    let data: IaMetadata
+    try {
+      data = await fetchMetadata()
+    } catch (err) {
+      // A removed item (404) stays not-found; one retry absorbs transient IA/network failures.
+      if ((err as Error).message === 'Book not found') throw err
+      data = await fetchMetadata()
+    }
     if (!data.metadata || !data.server || !data.dir) {
       throw new Error('Book not found')
     }
     const description = stripHtml(data.metadata.description ?? '')
     const narratorMatch = description.match(/(?:read by|narrated by)\s+([^.;\n]+)/i)
     const chapters = normalizeChapters(data.files ?? [], data.server, data.dir)
+    if (chapters.length === 0) throw new Error('Book not found')
     return {
       identifier,
       title: data.metadata.title ?? 'Untitled',

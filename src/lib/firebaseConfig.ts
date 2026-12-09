@@ -1,35 +1,16 @@
-// Firebase project config for the "Book Heaven" web app.
-//
-// HOW TO FILL THIS IN:
-// 1. Firebase Console -> Project overview -> gear icon (Project settings)
-//    -> "Your apps" -> your Web app (book-heaven) -> "Firebase SDK snippet"
-//    -> Config. Copy each value below exactly as shown there.
-// 2. Authentication -> Sign-in method -> Google -> Enable (required for
-//    the "Continue with Google" button). "localhost" is an authorized
-//    domain by default, so local dev works as-is.
-// 3. Paste the values here, save, and tell Claude the file is filled.
-//    This config is loaded by src/lib/firebase.ts and used for Google
-//    sign-in via Firebase Auth.
-//
-// NOTE: these web config values are identifiers, not secrets — Firebase
-// protects access with Auth rules and authorized domains, not by hiding
-// the apiKey. Still, never paste service-account keys or secrets here.
-
+// Firebase web config for the "Book Heaven" web app, supplied via env vars
+// (see .env.example): locally in .env.local, in CI as GitHub Actions secrets.
+// Values are still embedded in the built bundle — Firebase web keys are public
+// identifiers; access is protected by authorized domains and API restrictions,
+// not by hiding the key. Never put service-account keys or secrets here.
 export const firebaseConfig = {
-  // Web API key (starts with "AIza...")
-  apiKey: 'AIzaSyAAFHb2Ql-uUmiLTdZhiaNhLQD1mGPBGBk',
-  // e.g. "book-heaven-12345.firebaseapp.com"
-  authDomain: 'book-heaven-3d973.firebaseapp.com',
-  // e.g. "book-heaven-12345"
-  projectId: 'book-heaven-3d973',
-  // e.g. "book-heaven-12345.appspot.com"
-  storageBucket: 'book-heaven-3d973.firebasestorage.app',
-  // Numeric sender ID as a string
-  messagingSenderId: '984223186303',
-  // e.g. "1:123456789012:web:abcdef1234567890abcdef"
-  appId: '1:984223186303:web:bfb704929e8c130006ee4a',
-  // Only present if Google Analytics is enabled on the web app; may stay empty.
-  measurementId: 'G-V099Z464VV',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? '',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? '',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? '',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? '',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID ?? '',
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ?? '',
 }
 
 export function isFirebaseConfigured(): boolean {

@@ -61,6 +61,23 @@ syncs your shelf, progress, and stats to the backend so they follow you across d
 | Database | SQLite for local dev (`server/prisma/dev.db`); schema is Postgres-ready |
 | Catalog APIs | Internet Archive `advancedsearch` / `metadata` / download endpoints |
 
+## Configuration
+
+Firebase web config comes from env vars (see `.env.example`): copy it to
+`.env.local` for local dev, or set the same names as GitHub Actions secrets
+for deploys. `VITE_BASE` optionally sets a subpath base (the deploy workflow
+sets `/book-heaven/` itself). The static GitHub Pages build runs in guest
+mode — account sync needs the `server/` API reachable.
+
+## Deployment (GitHub Pages via Actions)
+
+Pushing to `main` runs `.github/workflows/deploy.yml`, which builds and
+publishes `dist/` to GitHub Pages. One-time setup:
+
+1. Repo **Settings → Pages → Source: GitHub Actions**.
+2. Repo **Settings → Secrets and variables → Actions** — add each
+   `VITE_FIREBASE_*` variable from `.env.example` as a secret.
+
 ## Credits
 
 Audiobooks and metadata come from the Internet Archive and LibriVox (public-domain

@@ -1,5 +1,8 @@
 node_modules/
 dist/
+.env
+.env.*
+!.env.example
 server/node_modules/
 server/.env
 server/prisma/*.db
