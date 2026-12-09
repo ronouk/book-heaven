@@ -8,8 +8,9 @@ listening statistics (streaks, goals, heatmaps).
 
 The catalog is streamed live from the [Internet Archive](https://archive.org) /
 [LibriVox](https://librivox.org) collections — no fees, no locked catalog.
-Everything works as a guest on-device; signing in with Google (Firebase Auth)
-syncs your shelf, progress, and stats to the backend so they follow you across devices.
+Everything works as a guest on-device for browsing and listening; signing in with Google (Firebase Auth)
+unlocks My Library and Statistics, whose shelves, progress, and stats sync to the backend so they follow
+you across devices. Guest shelves/listening merge into the account on first sign-in.
 
 ## Features
 
@@ -23,11 +24,11 @@ syncs your shelf, progress, and stats to the backend so they follow you across d
 - **Offline listening** — Download individual chapters or a whole book into
   IndexedDB; playback prefers the offline copy and falls back to streaming.
   PWA app-shell, search/metadata, and covers are cached by a service worker.
-- **My Library** — Three shelves (Want to Read / Currently Reading / Finished) with
+- **My Library** (sign-in required) — Three shelves (Want to Read / Currently Reading / Finished) with
   search, sorting, per-book progress bars ("Chapter 4 of 7 • 45%"), resume, and
   mark-finished actions. Shelves update automatically while you listen
   (>30s listened → Currently Reading; finishing the last chapter → Finished).
-- **Statistics** — Current/longest streak (a day counts at ≥10 minutes listened),
+- **Statistics** (sign-in required) — Current/longest streak (a day counts at ≥10 minutes listened),
   total listening time, 30-day average pace, daily + yearly goals with progress,
   books finished by year, minutes per month, a 365-day listening heatmap,
   and top genres/authors. A streak pill + Continue Listening card also appear on Home.

@@ -52,6 +52,12 @@ export default function BookCard({ book }: { book: BookSummary }) {
             {SHELF_LABELS[shelf.status]}
           </span>
         )}
+
+        {book.language && (
+          <span className="absolute top-2 right-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white shadow backdrop-blur-sm">
+            {book.language}
+          </span>
+        )}
       </div>
 
       <Link to={bookUrl} className="flex min-w-0 flex-1 flex-col gap-0.5 px-0.5">

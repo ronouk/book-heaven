@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
+import { prefetchLanguagePages } from '../lib/prefetch'
 import {
-  LANGUAGE_OPTIONS,
   SOURCE_OPTIONS,
   SORT_OPTIONS,
+  fetchLanguageOptions,
+  getLanguageOptions,
   searchBooks,
   type BookSort,
   type BookSource,
@@ -14,42 +16,9 @@ import {
 import { formatCount } from '../lib/format'
 import BookCard from '../components/BookCard'
 import { BookGridSkeleton } from '../components/Skeletons'
+import Select from '../components/Select'
 
 const ROWS = 24
-
-function Select({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  options: Array<{ value: string; label: string }>
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-xs font-medium text-secondary">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-11 w-full rounded-full border border-subtle bg-surface px-3 text-sm text-primary focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none"
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
-}
 
 export default function BrowsePage() {
   const [params, setParams] = useSearchParams()
@@ -67,6 +36,9 @@ export default function BrowsePage() {
   const [error, setError] = useState<string | null>(null)
   const [retryNonce, setRetryNonce] = useState(0)
   const [hasMore, setHasMore] = useState(false)
+  // Language list is derived from live catalogue counts; start from the
+  // cached/fallback list and refresh it in the background once per mount.
+  const [languageOptions, setLanguageOptions] = useState(getLanguageOptions)
   const loadingMoreRef = useRef(false)
   const genRef = useRef(0)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
@@ -85,6 +57,40 @@ export default function BrowsePage() {
   )
 
   const filtersKey = `${query}|${genre ?? ''}|${source}|${language}|${sort}|${retryNonce}`
+
+  useEffect(() => {
+    let cancelled = false
+    const run = () => {
+      void fetchLanguageOptions().then((options) => {
+        if (!cancelled) setLanguageOptions(options)
+      })
+      // Warm the other language pages too, so picking one feels instant.
+      prefetchLanguagePages()
+    }
+    // Idle-deferred: the probe burst must not starve the catalogue search
+    // for the browser's per-host connection slots on first load.
+    const idleId =
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(run, { timeout: 4000 })
+        : window.setTimeout(run, 1500)
+    return () => {
+      cancelled = true
+      if (typeof window.requestIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId)
+      } else {
+        window.clearTimeout(idleId)
+      }
+    }
+  }, [])
+
+  // A refreshed list may drop the language named in the URL (or an old link
+  // may name one that is not offered); clear it so dropdown and results agree.
+  useEffect(() => {
+    if (language === 'all') return
+    if (!languageOptions.some((option) => option.value === language)) {
+      updateParams({ language: null })
+    }
+  }, [language, languageOptions, updateParams])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -217,7 +223,7 @@ export default function BrowsePage() {
           id="filter-language"
           label="Language"
           value={language}
-          options={LANGUAGE_OPTIONS}
+          options={languageOptions}
           onChange={(v) => updateParams({ language: v === 'all' ? null : v })}
         />
         <Select

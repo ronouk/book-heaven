@@ -1,11 +1,13 @@
 import { parseIaLength } from './format'
 
 export type BookSource = 'all' | 'librivox' | 'archive' | 'gutenberg'
-export type BookSort = 'popular' | 'rated' | 'newest' | 'title' | 'runtimeAsc' | 'runtimeDesc'
-export type LanguageCode = 'all' | 'en' | 'es' | 'fr' | 'de' | 'bn' | 'ar'
+export type BookSort = 'popular' | 'newest' | 'title' | 'runtimeAsc' | 'runtimeDesc'
+// Language filter values are resolved dynamically (see fetchLanguageOptions):
+// ISO codes for languages with enough catalogue books, plus 'all' and 'other'.
+export type LanguageCode = string
 
 export const SOURCE_OPTIONS: Array<{ value: BookSource; label: string }> = [
-  { value: 'all', label: 'All Free Sources' },
+  { value: 'all', label: 'All Sources' },
   { value: 'librivox', label: 'LibriVox' },
   { value: 'archive', label: 'Internet Archive Audio' },
   { value: 'gutenberg', label: 'Project Gutenberg' },
@@ -13,32 +15,191 @@ export const SOURCE_OPTIONS: Array<{ value: BookSource; label: string }> = [
 
 export const SORT_OPTIONS: Array<{ value: BookSort; label: string }> = [
   { value: 'popular', label: 'Most Popular' },
-  { value: 'rated', label: 'Top Rated' },
   { value: 'newest', label: 'Newest' },
   { value: 'title', label: 'Alphabetical (A–Z)' },
   { value: 'runtimeAsc', label: 'Shortest First' },
   { value: 'runtimeDesc', label: 'Longest First' },
 ]
 
-// Internet Archive stores language inconsistently ("eng", "en", "English"…), so query several forms.
-const LANGUAGE_QUERY: Record<Exclude<LanguageCode, 'all'>, string> = {
-  en: 'language:(eng OR en OR English)',
-  es: 'language:(spa OR es OR Spanish)',
-  fr: 'language:(fre OR fra OR fr OR French)',
-  de: 'language:(ger OR deu OR de OR German)',
-  bn: 'language:(ben OR bn OR Bengali)',
-  ar: 'language:(ara OR ar OR Arabic)',
+// Internet Archive stores language inconsistently ("eng", "en", "English"…),
+// so every candidate carries several query forms. The filter list itself is
+// derived from live catalogue counts (fetchLanguageOptions): languages with
+// at least LANGUAGE_MIN_BOOKS books in our collections get their own entry,
+// everything else falls under 'other'. A hand-picked list would drift out of
+// date and offer filters that lead to empty pages.
+const LANGUAGE_CANDIDATES: Array<{ code: string; label: string; forms: string[] }> = [
+  { code: 'en', label: 'English', forms: ['eng', 'en', 'English'] },
+  { code: 'es', label: 'Spanish', forms: ['spa', 'es', 'Spanish'] },
+  { code: 'fr', label: 'French', forms: ['fre', 'fra', 'fr', 'French'] },
+  { code: 'de', label: 'German', forms: ['ger', 'deu', 'de', 'German'] },
+  { code: 'ar', label: 'Arabic', forms: ['ara', 'ar', 'Arabic'] },
+  { code: 'bn', label: 'Bengali', forms: ['ben', 'bn', 'Bengali'] },
+  { code: 'pt', label: 'Portuguese', forms: ['por', 'pt', 'Portuguese'] },
+  { code: 'ru', label: 'Russian', forms: ['rus', 'ru', 'Russian'] },
+  { code: 'it', label: 'Italian', forms: ['ita', 'it', 'Italian'] },
+  { code: 'nl', label: 'Dutch', forms: ['dut', 'nld', 'nl', 'Dutch'] },
+  { code: 'sv', label: 'Swedish', forms: ['swe', 'sv', 'Swedish'] },
+  { code: 'no', label: 'Norwegian', forms: ['nor', 'nob', 'no', 'Norwegian'] },
+  { code: 'da', label: 'Danish', forms: ['dan', 'da', 'Danish'] },
+  { code: 'fi', label: 'Finnish', forms: ['fin', 'fi', 'Finnish'] },
+  { code: 'pl', label: 'Polish', forms: ['pol', 'pl', 'Polish'] },
+  { code: 'cs', label: 'Czech', forms: ['cze', 'ces', 'cs', 'Czech'] },
+  { code: 'hu', label: 'Hungarian', forms: ['hun', 'hu', 'Hungarian'] },
+  { code: 'el', label: 'Greek', forms: ['gre', 'ell', 'el', 'Greek'] },
+  { code: 'he', label: 'Hebrew', forms: ['heb', 'he', 'Hebrew'] },
+  { code: 'hi', label: 'Hindi', forms: ['hin', 'hi', 'Hindi'] },
+  { code: 'ur', label: 'Urdu', forms: ['urd', 'ur', 'Urdu'] },
+  { code: 'fa', label: 'Persian', forms: ['per', 'fas', 'fa', 'Persian'] },
+  { code: 'tr', label: 'Turkish', forms: ['tur', 'tr', 'Turkish'] },
+  { code: 'id', label: 'Indonesian', forms: ['ind', 'id', 'Indonesian'] },
+  { code: 'ms', label: 'Malay', forms: ['may', 'msa', 'ms', 'Malay'] },
+  { code: 'vi', label: 'Vietnamese', forms: ['vie', 'vi', 'Vietnamese'] },
+  { code: 'th', label: 'Thai', forms: ['tha', 'th', 'Thai'] },
+  { code: 'ja', label: 'Japanese', forms: ['jpn', 'ja', 'Japanese'] },
+  { code: 'ko', label: 'Korean', forms: ['kor', 'ko', 'Korean'] },
+  { code: 'zh', label: 'Chinese', forms: ['chi', 'zho', 'zh', 'Chinese'] },
+  { code: 'uk', label: 'Ukrainian', forms: ['ukr', 'uk', 'Ukrainian'] },
+  { code: 'ro', label: 'Romanian', forms: ['rum', 'ron', 'ro', 'Romanian'] },
+  { code: 'bg', label: 'Bulgarian', forms: ['bul', 'bg', 'Bulgarian'] },
+  { code: 'sr', label: 'Serbian', forms: ['srp', 'sr', 'Serbian'] },
+  { code: 'hr', label: 'Croatian', forms: ['hrv', 'hr', 'Croatian'] },
+  { code: 'sk', label: 'Slovak', forms: ['slo', 'slk', 'sk', 'Slovak'] },
+  { code: 'sl', label: 'Slovenian', forms: ['slv', 'sl', 'Slovenian'] },
+  { code: 'et', label: 'Estonian', forms: ['est', 'et', 'Estonian'] },
+  { code: 'lv', label: 'Latvian', forms: ['lav', 'lv', 'Latvian'] },
+  { code: 'lt', label: 'Lithuanian', forms: ['lit', 'lt', 'Lithuanian'] },
+  { code: 'la', label: 'Latin', forms: ['lat', 'la', 'Latin'] },
+  { code: 'eo', label: 'Esperanto', forms: ['epo', 'eo', 'Esperanto'] },
+  { code: 'yi', label: 'Yiddish', forms: ['yid', 'yi', 'Yiddish'] },
+  { code: 'ga', label: 'Irish', forms: ['gle', 'ga', 'Irish'] },
+  { code: 'cy', label: 'Welsh', forms: ['wel', 'cym', 'cy', 'Welsh'] },
+  { code: 'eu', label: 'Basque', forms: ['baq', 'eus', 'eu', 'Basque'] },
+  { code: 'ca', label: 'Catalan', forms: ['cat', 'ca', 'Catalan'] },
+  { code: 'gl', label: 'Galician', forms: ['glg', 'gl', 'Galician'] },
+  { code: 'sq', label: 'Albanian', forms: ['alb', 'sqi', 'sq', 'Albanian'] },
+  { code: 'mk', label: 'Macedonian', forms: ['mac', 'mkd', 'mk', 'Macedonian'] },
+  { code: 'is', label: 'Icelandic', forms: ['ice', 'isl', 'is', 'Icelandic'] },
+]
+
+const LANGUAGE_FORMS: Record<string, string[]> = Object.fromEntries(
+  LANGUAGE_CANDIDATES.map((candidate) => [candidate.code, candidate.forms]),
+)
+
+const LANGUAGE_LABELS: Record<string, string> = Object.fromEntries(
+  LANGUAGE_CANDIDATES.map((candidate) => [candidate.code, candidate.label]),
+)
+
+const LANGUAGE_MIN_BOOKS = 100
+// Shown until the first live count finishes (or if probing fails entirely).
+const FALLBACK_MAIN_LANGUAGES = ['en', 'fr', 'de', 'es', 'ru', 'vi', 'nl', 'it', 'pt']
+const LANGUAGE_CACHE_KEY = 'book-heaven:languages:v1'
+const LANGUAGE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000
+
+interface LanguageCache {
+  at: number
+  codes: string[]
 }
 
-export const LANGUAGE_OPTIONS: Array<{ value: LanguageCode; label: string }> = [
-  { value: 'all', label: 'All Languages' },
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Spanish' },
-  { value: 'fr', label: 'French' },
-  { value: 'de', label: 'German' },
-  { value: 'bn', label: 'Bengali' },
-  { value: 'ar', label: 'Arabic' },
-]
+function readLanguageCache(): LanguageCache | null {
+  try {
+    const raw = localStorage.getItem(LANGUAGE_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as LanguageCache
+    return Array.isArray(parsed.codes) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+let mainLanguageCodes: string[] = readLanguageCache()?.codes ?? FALLBACK_MAIN_LANGUAGES
+
+export function getLanguageOptions(): Array<{ value: LanguageCode; label: string }> {
+  return [
+    { value: 'all', label: 'All Languages' },
+    ...mainLanguageCodes.map((code) => ({
+      value: code as LanguageCode,
+      label: LANGUAGE_LABELS[code] ?? code,
+    })),
+    { value: 'other', label: 'Other languages' },
+  ]
+}
+
+/**
+ * Rebuilds the main-language list from live IA counts in our collections
+ * (languages with >= LANGUAGE_MIN_BOOKS books), cached for 30 days. The
+ * count queries use rows=1, so each response is tiny; they run 3-wide in
+ * the background and never block browsing — the cached/fallback list is
+ * used until they finish.
+ */
+let languageProbeInFlight: Promise<Array<{ value: LanguageCode; label: string }>> | null = null
+
+export function fetchLanguageOptions(): Promise<Array<{ value: LanguageCode; label: string }>> {
+  const cached = readLanguageCache()
+  if (cached && Date.now() - cached.at < LANGUAGE_CACHE_TTL_MS) {
+    mainLanguageCodes = cached.codes
+    return Promise.resolve(getLanguageOptions())
+  }
+  // Concurrent callers (e.g. a remounted page) share one probe run instead
+  // of flooding the catalogue API with duplicate count queries.
+  languageProbeInFlight ??= probeLanguageOptions().finally(() => {
+    languageProbeInFlight = null
+  })
+  return languageProbeInFlight
+}
+
+async function probeLanguageOptions(): Promise<Array<{ value: LanguageCode; label: string }>> {
+  const counts = new Map<string, number>()
+  const probeCandidate = async (candidate: (typeof LANGUAGE_CANDIDATES)[number]) => {
+    try {
+      const params = new URLSearchParams({
+        q: `(collection:librivoxaudio OR collection:gutenberg OR collection:audio_bookspoetry) AND mediatype:audio AND format:MP3 AND language:(${candidate.forms.join(' OR ')})`,
+        rows: '1',
+        output: 'json',
+      })
+      params.append('fl[]', 'identifier')
+      const res = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
+        signal: AbortSignal.timeout(20000),
+      })
+      if (!res.ok) return
+      const data = (await res.json()) as { response?: { numFound?: number } }
+      counts.set(candidate.code, data.response?.numFound ?? 0)
+    } catch {
+      // A failed probe just leaves that language out of this refresh cycle.
+    }
+  }
+
+  for (let i = 0; i < LANGUAGE_CANDIDATES.length; i += 3) {
+    await Promise.all(LANGUAGE_CANDIDATES.slice(i, i + 3).map(probeCandidate))
+  }
+
+  const codes = LANGUAGE_CANDIDATES.filter(
+    (candidate) => (counts.get(candidate.code) ?? 0) >= LANGUAGE_MIN_BOOKS,
+  )
+    .sort((a, b) => (counts.get(b.code) ?? 0) - (counts.get(a.code) ?? 0))
+    .map((candidate) => candidate.code)
+
+  // Keep the previous list if probing produced nothing usable.
+  if (codes.length === 0) return getLanguageOptions()
+
+  mainLanguageCodes = codes
+  try {
+    localStorage.setItem(LANGUAGE_CACHE_KEY, JSON.stringify({ at: Date.now(), codes }))
+  } catch {
+    // Storage unavailable; the in-memory list still applies for this session.
+  }
+  return getLanguageOptions()
+}
+
+function languageParts(code: string): string[] {
+  if (code === 'all') return []
+  if (code === 'other') {
+    const mainForms = mainLanguageCodes.flatMap((mainCode) => LANGUAGE_FORMS[mainCode] ?? [])
+    return ['language:[* TO *]', `-language:(${mainForms.join(' OR ')})`]
+  }
+  const forms = LANGUAGE_FORMS[code]
+  // Unknown/stale codes (e.g. an old bookmarked URL) behave like 'all'.
+  return forms ? [`language:(${forms.join(' OR ')})`] : []
+}
 
 export interface BookSummary {
   identifier: string
@@ -47,7 +208,8 @@ export interface BookSummary {
   downloads: number
   year: string | null
   runtime: string | null
-  rating: number | null
+  // Display name (e.g. "German") when IA records one; null when it doesn't.
+  language: string | null
   collections: string[]
   subjects: string[]
 }
@@ -279,7 +441,7 @@ interface IaSearchDoc {
   downloads?: number
   date?: string
   runtime?: string
-  avg_rating?: number
+  language?: string | string[]
   subject?: string | string[]
 }
 
@@ -289,14 +451,15 @@ function toStringList(value: string | string[] | undefined): string[] {
 }
 
 // IA stores language as codes ("eng", "spa"…) or names; display the name when known.
-const LANGUAGE_NAMES: Record<string, string> = {
-  eng: 'English', en: 'English', english: 'English',
-  spa: 'Spanish', es: 'Spanish', spanish: 'Spanish',
-  fre: 'French', fra: 'French', fr: 'French', french: 'French',
-  ger: 'German', deu: 'German', de: 'German', german: 'German',
-  ben: 'Bengali', bn: 'Bengali', bengali: 'Bengali',
-  ara: 'Arabic', ar: 'Arabic', arabic: 'Arabic',
-}
+const LANGUAGE_NAMES: Record<string, string> = Object.fromEntries([
+  ...LANGUAGE_CANDIDATES.flatMap((candidate) => [
+    [candidate.code, candidate.label],
+    ...candidate.forms.map((form) => [form.toLowerCase(), candidate.label] as const),
+  ]),
+  // IA codes for multi-language / undetermined items, common in the wild.
+  ['mul', 'Multiple'],
+  ['und', 'Unknown'],
+])
 
 /**
  * IA search runtimes appear as "1:12:14", "16:31.09" (hours + decimal
@@ -403,9 +566,11 @@ interface SearchSession {
 // (a raw page of 24 often yields only 2-4 usable books on text searches).
 // Several filter sets stay cached at once: the homepage runs two searches and
 // Browse reuses the trending one, so a single-slot cache made every
-// alternation restart cold.
+// alternation restart cold. The cap also covers the ~11 language filter sets
+// warmed at idle (see prefetchLanguagePages) — a smaller cap evicted warmed
+// languages before the user ever picked one.
 const sessions = new Map<string, SearchSession>()
-const MAX_SESSIONS = 6
+const MAX_SESSIONS = 16
 
 const RAW_ROWS = 48
 
@@ -435,7 +600,7 @@ export async function searchBooks({
   const hasQuery = cleaned.length > 0
   const withCommon = (collections: string[]): string[] => {
     const parts = ['mediatype:audio', 'format:MP3', ...collections]
-    if (language !== 'all') parts.push(LANGUAGE_QUERY[language])
+    parts.push(...languageParts(language))
     if (genre) parts.push(`subject:("${genre.replace(/"/g, '')}")`)
     if (cleaned) parts.push(`(${cleaned})`)
     return parts
@@ -471,7 +636,6 @@ export async function searchBooks({
 
   const sortMap: Record<Exclude<BookSort, 'runtimeAsc' | 'runtimeDesc'>, string> = {
     popular: 'downloads desc',
-    rated: 'avg_rating desc',
     newest: 'date desc',
     title: 'title asc',
   }
@@ -488,7 +652,7 @@ export async function searchBooks({
       rows: String(rawRows),
       output: 'json',
     })
-    for (const field of ['identifier', 'title', 'creator', 'downloads', 'date', 'runtime', 'subject']) {
+    for (const field of ['identifier', 'title', 'creator', 'downloads', 'date', 'runtime', 'language', 'subject']) {
       params.append('fl[]', field)
     }
     params.append('sort[]', sortSpec)
@@ -508,7 +672,7 @@ export async function searchBooks({
       downloads: doc.downloads ?? 0,
       year: doc.date ? doc.date.slice(0, 4) : null,
       runtime: doc.runtime?.trim() ? doc.runtime.trim() : null,
-      rating: doc.avg_rating ?? null,
+      language: formatLanguage(toStringList(doc.language)[0]),
       // Set from the query stream that produced the doc (see bookStreamDefs);
       // IA's own collection field is never fetched — see the note there.
       collections: [],
@@ -625,7 +789,8 @@ export async function searchBooks({
     }
   }
 
-  const sortSpec = sortMap[sort]
+  // Fall back to popular for stale URLs carrying a removed sort value.
+  const sortSpec = sortMap[sort] ?? sortMap.popular
   const streams: SearchStream[] = bookStreamDefs().map((def) => ({
     parts: withCommon(def.collections),
     rawRows: RAW_ROWS,

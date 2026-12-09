@@ -15,6 +15,8 @@ export interface StoredBook {
   coverUrl: string
   status: ShelfStatus
   genres: string[]
+  // Display name stored when the book was shelved; absent on older entries.
+  language?: string | null
   totalChapters: number
   updatedAt: string
 }

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowRight, Flame, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { localDateKey, useAllProgress, useListeningLogs } from '../lib/listening'
+import { useAuth } from '../lib/auth'
 import { computeStreaks, progressPercent, useGoals } from '../lib/stats'
 import { usePlayer } from '../player/PlayerContext'
 import BookCover from './BookCover'
@@ -10,6 +11,7 @@ const RING_RADIUS = 15
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
 export default function HomeStatsStrip() {
+  const { user } = useAuth()
   const logs = useListeningLogs()
   const allProgress = useAllProgress()
   const goals = useGoals()
@@ -26,6 +28,9 @@ export default function HomeStatsStrip() {
     [allProgress],
   )
 
+  // Streak/continue data belongs to the account library; guests sign in first.
+  if (!user) return null
+
   if (Object.keys(logs).length === 0 && allProgress.length === 0) return null
 
   const resume = () => {
@@ -38,6 +43,7 @@ export default function HomeStatsStrip() {
 
   return (
     <section className="mt-8 grid gap-3 md:grid-cols-[auto_1fr] md:items-stretch" aria-label="Your listening">
+      {user && (
       <div className="flex items-center gap-3 rounded-2xl border border-subtle bg-surface px-4 py-3">
         <span className="relative flex h-10 w-10 shrink-0 items-center justify-center" aria-hidden="true">
           <svg viewBox="0 0 36 36" className="absolute inset-0 h-10 w-10 -rotate-90">
@@ -71,6 +77,7 @@ export default function HomeStatsStrip() {
           Stats <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
+      )}
 
       {continueBook && (
         <div className="flex items-center gap-3 rounded-2xl border border-subtle bg-surface px-4 py-3">

@@ -26,6 +26,14 @@ interface MeResponse {
 
 const AUTH_CHANGED_EVENT = 'book-heaven-auth-changed'
 
+// Empty by default (same-origin /api in dev proxy and single-server deploys);
+// set VITE_API_BASE_URL when the API lives on another origin (e.g. GitHub Pages + API host).
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+
+function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`
+}
+
 export async function getIdToken(): Promise<string | null> {
   const firebaseUser = firebaseAuth?.currentUser
   if (!firebaseUser) return null
@@ -40,14 +48,14 @@ async function authedFetch(path: string, init: RequestInit = {}): Promise<Respon
   const token = await getIdToken()
   const headers = new Headers(init.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
-  return fetch(path, { ...init, headers })
+  return fetch(apiUrl(path), { ...init, headers })
 }
 
 export async function fetchMe(token?: string | null, signal?: AbortSignal): Promise<MeResponse> {
   const configured = isFirebaseConfigured()
   try {
     const headers = token ? { Authorization: `Bearer ${token}` } : undefined
-    const res = await fetch('/api/auth/me', { headers, signal })
+    const res = await fetch(apiUrl('/api/auth/me'), { headers, signal })
     if (!res.ok) return { user: null, firebaseConfigured: configured }
     const data = (await res.json()) as MeResponse
     return { user: data.user ?? null, firebaseConfigured: configured }
@@ -170,6 +178,59 @@ export async function savePreferences(goals: UserGoals): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+type ShelfSyncBook = Omit<StoredBook, 'status' | 'updatedAt'>
+
+/** Pushes one shelf change to the account. Local state stays authoritative when offline. */
+export async function syncShelfToServer(book: ShelfSyncBook, status: ShelfStatus | null): Promise<boolean> {
+  if (!firebaseAuth?.currentUser) return false
+  try {
+    const res = await authedFetch('/api/library/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...book, status }),
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+/** Pushes the latest playback position/watermarks for one book. */
+export async function syncProgressToServer(progress: BookProgress): Promise<boolean> {
+  if (!firebaseAuth?.currentUser) return false
+  try {
+    const res = await authedFetch('/api/library/progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(progress),
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+/** Adds listened seconds to the account's daily log (server caps each call at 60s). */
+export async function syncListeningHeartbeat(seconds: number, dateKey: string): Promise<boolean> {
+  if (!firebaseAuth?.currentUser || !Number.isFinite(seconds) || seconds <= 0) return false
+  let remaining = Math.round(seconds)
+  while (remaining > 0) {
+    const chunk = Math.min(60, remaining)
+    try {
+      const res = await authedFetch('/api/stats/heartbeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seconds: chunk, dateKey }),
+      })
+      if (!res.ok) return false
+    } catch {
+      return false
+    }
+    remaining -= chunk
+  }
+  return true
 }
 
 interface ServerBook {

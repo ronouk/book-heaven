@@ -3,11 +3,13 @@ import { Check, Clock, Play, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatDurationLong } from '../lib/format'
 import { useAllProgress } from '../lib/listening'
+import { syncShelfToServer } from '../lib/auth'
 import { setShelf, useAllShelves, type ShelfStatus, type StoredBook } from '../lib/localShelves'
 import { formatDateLong, progressPercent, watchedSeconds } from '../lib/stats'
 import { usePlayer } from '../player/PlayerContext'
 import { cn } from '../lib/cn'
 import BookCover from '../components/BookCover'
+import Select from '../components/Select'
 
 const TABS: Array<{ status: ShelfStatus; label: string }> = [
   { status: 'CURRENTLY_READING', label: 'Currently Reading' },
@@ -24,6 +26,7 @@ function shelfMeta(book: StoredBook) {
     author: book.author,
     coverUrl: book.coverUrl,
     genres: book.genres,
+    language: book.language ?? null,
     totalChapters: book.totalChapters,
   }
 }
@@ -71,6 +74,12 @@ export default function LibraryPage() {
     })
   }
 
+  const updateShelf = (book: StoredBook, status: ShelfStatus | null) => {
+    const meta = shelfMeta(book)
+    setShelf(meta, status)
+    void syncShelfToServer(meta, status)
+  }
+
   const bookUrl = (identifier: string) => `/book/${encodeURIComponent(identifier)}`
 
   return (
@@ -78,7 +87,7 @@ export default function LibraryPage() {
       <section className="pt-4 md:pt-8">
         <h1 className="font-serif text-3xl font-bold md:text-4xl">My Library</h1>
         <p className="mt-2 text-sm text-secondary">
-          Your shelves on this device. Sign-in sync arrives with the backend in Step 7.
+          Your shelves are saved on this device, and sync to your account when you're signed in.
         </p>
       </section>
 
@@ -124,19 +133,19 @@ export default function LibraryPage() {
               className="h-11 w-full rounded-full border border-subtle bg-surface pr-3 pl-9 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
-          <label className="sr-only" htmlFor="library-sort">
-            Sort library
-          </label>
-          <select
+          <Select
             id="library-sort"
+            ariaLabel="Sort library"
             value={sort}
-            onChange={(e) => setSort(e.target.value as SortMode)}
-            className="h-11 shrink-0 rounded-full border border-subtle bg-surface px-3 text-sm text-primary focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none"
-          >
-            <option value="recent">Recently updated</option>
-            <option value="title">Title A–Z</option>
-            <option value="author">Author A–Z</option>
-          </select>
+            onChange={(v) => setSort(v as SortMode)}
+            options={[
+              { value: 'recent', label: 'Recently updated' },
+              { value: 'title', label: 'Title A–Z' },
+              { value: 'author', label: 'Author A–Z' },
+            ]}
+            align="right"
+            className="shrink-0"
+          />
         </div>
       </div>
 
@@ -174,9 +183,16 @@ export default function LibraryPage() {
                 key={book.identifier}
                 className="flex gap-4 rounded-2xl border border-subtle bg-surface p-4"
               >
-                <Link to={bookUrl(book.identifier)} className="w-20 shrink-0 overflow-hidden rounded-lg sm:w-24">
-                  <BookCover identifier={book.identifier} title={book.title} author={book.author} />
-                </Link>
+                <div className="relative w-20 shrink-0 sm:w-24">
+                  <Link to={bookUrl(book.identifier)} className="block overflow-hidden rounded-lg">
+                    <BookCover identifier={book.identifier} title={book.title} author={book.author} />
+                  </Link>
+                  {book.language && (
+                    <span className="absolute top-1 right-1 rounded-full bg-black/55 px-1.5 py-px text-[10px] font-semibold text-white shadow backdrop-blur-sm">
+                      {book.language}
+                    </span>
+                  )}
+                </div>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <Link to={bookUrl(book.identifier)} className="min-w-0">
                     <span className="block truncate font-serif text-lg leading-snug font-bold">{book.title}</span>
@@ -227,7 +243,7 @@ export default function LibraryPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setShelf(shelfMeta(book), 'FINISHED_READING')}
+                          onClick={() => updateShelf(book, 'FINISHED_READING')}
                           className="flex min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
                         >
                           <Check className="h-4 w-4" /> Mark finished
@@ -238,7 +254,7 @@ export default function LibraryPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          setShelf(shelfMeta(book), 'CURRENTLY_READING')
+                          updateShelf(book, 'CURRENTLY_READING')
                           play(book.identifier)
                         }}
                         className="flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
@@ -257,7 +273,7 @@ export default function LibraryPage() {
                     )}
                     <button
                       type="button"
-                      onClick={() => setShelf(shelfMeta(book), null)}
+                      onClick={() => updateShelf(book, null)}
                       aria-label={`Remove ${book.title} from library`}
                       title="Remove from library"
                       className="ml-auto flex h-11 w-11 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak"

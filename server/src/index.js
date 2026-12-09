@@ -14,6 +14,18 @@ const srcDir = path.dirname(fileURLToPath(import.meta.url))
 const distDir = path.resolve(srcDir, '../../dist')
 
 app.use(express.json({ limit: '1mb' }))
+
+// Cross-origin calls from the static frontend (bearer-token auth, no cookies).
+app.use((req, res, next) => {
+  const origin = req.get('origin')
+  if (origin && (config.clientOrigin === '*' || origin === config.clientOrigin)) {
+    res.header('Access-Control-Allow-Origin', config.clientOrigin === '*' ? '*' : origin)
+  }
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.header('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS')
+  if (req.method === 'OPTIONS') return res.sendStatus(204)
+  next()
+})
 app.use(optionalAuth)
 
 app.get('/api/health', (req, res) => {

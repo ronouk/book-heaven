@@ -4,12 +4,14 @@ import { Link, useParams } from 'react-router-dom'
 import { coverUrl, fetchBook, sourceLabel, type BookDetail, type Chapter } from '../lib/archive'
 import { formatDuration, formatDurationLong } from '../lib/format'
 import { isChapterCompleted, useProgress } from '../lib/listening'
+import { syncShelfToServer } from '../lib/auth'
 import { setShelf, useShelf, type ShelfStatus } from '../lib/localShelves'
 import { useOfflineChapter, useOfflineCount } from '../lib/offlineAudio'
 import { usePlayer } from '../player/PlayerContext'
 import { cn } from '../lib/cn'
 import BookCover from '../components/BookCover'
 import ConfirmDialog from '../components/ConfirmDialog'
+import Select from '../components/Select'
 
 const CHAPTER_RING_RADIUS = 19
 const CHAPTER_RING_CIRCUMFERENCE = 2 * Math.PI * CHAPTER_RING_RADIUS
@@ -210,9 +212,12 @@ export default function BookDetailPage() {
       author: book.author,
       coverUrl: coverUrl(book.identifier),
       genres: book.subjects,
+      language: book.language,
       totalChapters: book.chapters.length,
     }
-    setShelf(meta, value === '' ? null : (value as ShelfStatus))
+    const status = value === '' ? null : (value as ShelfStatus)
+    setShelf(meta, status)
+    void syncShelfToServer(meta, status)
   }
 
   const isCurrentBook = player.book?.identifier === book.identifier
@@ -310,20 +315,19 @@ export default function BookDetailPage() {
               My Bookshelf
             </label>
             <div className="mt-1.5 flex items-center gap-2">
-              <div className="relative min-w-0 flex-1">
-                <select
-                  id="shelf-status"
-                  value={pendingShelf}
-                  onChange={(e) => setPendingShelf(e.target.value)}
-                  className="h-11 w-full appearance-none rounded-full border border-subtle bg-surface px-3 pr-10 text-sm text-primary focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none"
-                >
-                  <option value="">Not in my library</option>
-                  <option value="WANT_TO_READ">Want to Read</option>
-                  <option value="CURRENTLY_READING">Currently Reading</option>
-                  <option value="FINISHED_READING">Finished Reading</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 right-[15px] h-4 w-4 -translate-y-1/2 text-muted" />
-              </div>
+              <Select
+                id="shelf-status"
+                ariaLabel="My Bookshelf"
+                value={pendingShelf}
+                onChange={setPendingShelf}
+                options={[
+                  { value: '', label: 'Not in my library' },
+                  { value: 'WANT_TO_READ', label: 'Want to Read' },
+                  { value: 'CURRENTLY_READING', label: 'Currently Reading' },
+                  { value: 'FINISHED_READING', label: 'Finished Reading' },
+                ]}
+                className="min-w-0 flex-1"
+              />
               <button
                 type="button"
                 disabled={!shelfDirty}
@@ -402,14 +406,6 @@ export default function BookDetailPage() {
                 {player.downloadError}
               </p>
             )}
-            <a
-              href={`https://archive.org/download/${encodeURIComponent(book.identifier)}/${encodeURIComponent(book.identifier)}_files.zip`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex min-h-12 items-center rounded-full px-3 text-sm font-medium text-accent transition hover:bg-elevated"
-            >
-              Download ZIP
-            </a>
           </div>
 
           {book.description && (

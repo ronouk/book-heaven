@@ -1,4 +1,4 @@
-import { fetchBook, searchBooks, type BookSort, type BookSource, type LanguageCode } from './archive'
+import { fetchBook, getLanguageOptions, searchBooks, type BookSort, type BookSource, type LanguageCode } from './archive'
 
 /**
  * Idle/intent prefetching: while the user sits on the homepage (or hovers a
@@ -43,20 +43,60 @@ export interface BrowsePrefetchParams {
  * inside the session, so the actual navigation is served without refetching;
  * warming page 2 as well makes the first scroll-load instant too.
  */
+async function warmSearch(params: BrowsePrefetchParams, pages: number): Promise<void> {
+  for (let page = 1; page <= pages; page += 1) {
+    try {
+      await searchBooks({ ...params, page, rows: 24 })
+    } catch {
+      return
+    }
+  }
+}
+
 export function prefetchBrowse(params: BrowsePrefetchParams = {}, pages = 1): void {
   prefetchRoute('browse')
   const key = JSON.stringify({ ...params, pages })
   if (warmedSearches.has(key)) return
   warmedSearches.add(key)
-  void (async () => {
-    for (let page = 1; page <= pages; page += 1) {
-      try {
-        await searchBooks({ ...params, page, rows: 24 })
-      } catch {
-        return
-      }
+  void warmSearch(params, pages)
+}
+
+function scheduleIdle(task: () => void): void {
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(task, { timeout: 4000 })
+  } else {
+    window.setTimeout(task, 1500)
+  }
+}
+
+let languagePrefetchStarted = false
+
+/**
+ * Warms page 1 of every language filter, one language per idle slot and
+ * strictly sequential. Selecting a language cold is slow — small pools need
+ * several IA pages plus runtime checks before 24 usable books surface — so
+ * the list is warmed in the background and the pick becomes instant.
+ * Sequential idle slots keep this from starving the page's own searches for
+ * per-host connection slots, the failure mode of burst background work.
+ */
+export function prefetchLanguagePages(): void {
+  if (languagePrefetchStarted) return
+  languagePrefetchStarted = true
+  const codes = getLanguageOptions()
+    .map((option) => option.value)
+    .filter((value) => value !== 'all')
+  const warmNext = async (index: number): Promise<void> => {
+    const code = codes[index]
+    if (code === undefined) return
+    const params: BrowsePrefetchParams = { language: code }
+    const key = JSON.stringify({ ...params, pages: 1 })
+    if (!warmedSearches.has(key)) {
+      warmedSearches.add(key)
+      await warmSearch(params, 1)
     }
-  })()
+    scheduleIdle(() => void warmNext(index + 1))
+  }
+  scheduleIdle(() => void warmNext(0))
 }
 
 export function prefetchBookDetail(identifier: string): void {
@@ -75,10 +115,7 @@ export function scheduleIdlePrefetch(): void {
     prefetchRoute('stats')
     prefetchRoute('book')
     prefetchBrowse({}, 2)
+    prefetchLanguagePages()
   }
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(warm, { timeout: 4000 })
-  } else {
-    window.setTimeout(warm, 1500)
-  }
+  scheduleIdle(warm)
 }

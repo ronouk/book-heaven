@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 import { coverUrl, fetchBook, type BookDetail } from '../lib/archive'
-import { getProgress, saveProgress, addListenedSeconds } from '../lib/listening'
+import { syncListeningHeartbeat, syncProgressToServer, syncShelfToServer } from '../lib/auth'
+import { getProgress, saveProgress, addListenedSeconds, localDateKey } from '../lib/listening'
 import { getShelf, setShelf } from '../lib/localShelves'
 import {
   deleteChapterAudio,
@@ -128,7 +129,10 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
 
     const secondsListened = sessionSecondsRef.current
     sessionSecondsRef.current = 0
-    if (secondsListened > 0) addListenedSeconds(secondsListened)
+    if (secondsListened > 0) {
+      addListenedSeconds(secondsListened)
+      void syncListeningHeartbeat(secondsListened, localDateKey())
+    }
 
     const index = chapterIndexRef.current
     const position = audio.currentTime || 0
@@ -137,7 +141,7 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
       ...(previous?.chapterWatched ?? {}),
       [index]: Math.max(previous?.chapterWatched[index] ?? 0, position),
     }
-    saveProgress({
+    const progress = {
       identifier: currentBook.identifier,
       title: currentBook.title,
       author: currentBook.author,
@@ -149,7 +153,9 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
       currentSeconds: position,
       chapterWatched,
       updatedAt: new Date().toISOString(),
-    })
+    }
+    saveProgress(progress)
+    void syncProgressToServer(progress)
 
     const chapterDuration = currentBook.chapters[index]?.durationSeconds ?? 0
     const isLastChapter = index >= currentBook.chapters.length - 1
@@ -167,12 +173,15 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
       author: currentBook.author,
       coverUrl: coverUrl(currentBook.identifier),
       genres: currentBook.subjects,
+      language: currentBook.language,
       totalChapters: currentBook.chapters.length,
     }
     if (finished && shelf?.status !== 'FINISHED_READING') {
       setShelf(meta, 'FINISHED_READING')
+      void syncShelfToServer(meta, 'FINISHED_READING')
     } else if (started && shelf?.status !== 'CURRENTLY_READING' && shelf?.status !== 'FINISHED_READING') {
       setShelf(meta, 'CURRENTLY_READING')
+      void syncShelfToServer(meta, 'CURRENTLY_READING')
     }
   }, [])
 

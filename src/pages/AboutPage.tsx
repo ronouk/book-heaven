@@ -24,7 +24,7 @@ const FEATURES = [
   {
     icon: UserRound,
     title: 'No account? No problem at all',
-    body: 'You never have to sign up for anything to listen here. Open a book, press play, and you are in. Browsing the shelves, searching for your next obsession, downloading chapters for a long trip, keeping your own little library, and watching your listening stats — all of it works happily without an account. Everything you do is kept safe on your device, right where you left it.',
+    body: 'You never have to sign up for anything to listen here. Open a book, press play, and you are in. Browsing the shelves, searching for your next obsession, downloading chapters for a long trip — all of it works happily without an account. Your shelves and listening are still kept privately on this device, and the moment you sign in, your library and stats move into your account and start syncing everywhere.',
   },
   {
     icon: Cloud,
@@ -44,7 +44,7 @@ const FEATURES = [
   {
     icon: Bookmark,
     title: 'Your own cozy bookshelf',
-    body: 'Every reader needs a place for the books they mean to read someday. My Library gives you three shelves: Want to Read for that growing someday-pile, Currently Reading for the story living in your ears right now, and Finished Reading for the ones you loved your way through. You can move books yourself whenever you like — or simply press play and watch life happen: start listening and a book joins Currently Reading on its own, finish the final chapter and it settles proudly into Finished. Little badges on the covers remind you where everything stands.',
+    body: 'Every reader needs a place for the books they mean to read someday. My Library gives you three shelves: Want to Read for that growing someday-pile, Currently Reading for the story living in your ears right now, and Finished Reading for the ones you loved your way through. You can move books yourself whenever you like — or simply press play and watch life happen: start listening and a book joins Currently Reading on its own, finish the final chapter and it settles proudly into Finished. Little badges on the covers remind you where everything stands. Sign in, and those shelves are saved to your account — preserved and in sync on every device you use.',
   },
   {
     icon: Headphones,
@@ -54,12 +54,12 @@ const FEATURES = [
   {
     icon: Download,
     title: 'Take your stories anywhere',
-    body: 'No signal? No problem. Download a single chapter for the commute or the whole audiobook for the journey, right inside the app. You will see the button fill up as it goes, you can cancel whenever you change your mind, and chapters already saved stay saved. Changed your mind about keeping them? Deleting a chapter is just as easy and frees your space instantly. And if you would rather keep the files themselves, the Download ZIP link on any book page hands you the complete archive from the Internet Archive.',
+    body: 'No signal? No problem. Download a single chapter for the commute or the whole audiobook for the journey, right inside the app. You will see the button fill up as it goes, you can cancel whenever you change your mind, and chapters already saved stay saved. Changed your mind about keeping them? Deleting a chapter is just as easy and frees your space instantly.',
   },
   {
     icon: BarChart3,
     title: 'Watch your listening streak grow',
-    body: 'Here is a little nudge we think you will enjoy: listen for at least ten minutes a day and your streak stays alive, one flame-lit day at a time. Set a gentle daily goal or a yearly “books finished” challenge, then peek at your statistics to see a full year of listening light up — minutes per month, books finished by year, the genres you gravitate toward, and the authors who keep you company. And on the homepage, a Continue Listening card is always there, ready to drop you back into your story mid-sentence.',
+    body: 'Here is a little nudge we think you will enjoy: listen for at least ten minutes a day and your streak stays alive, one flame-lit day at a time. Set a gentle daily goal or a yearly “books finished” challenge, then peek at your statistics to see a full year of listening light up — minutes per month, books finished by year, the genres you gravitate toward, and the authors who keep you company. Stats are saved in your account, so they stay preserved and up to date on every device you sign in on. And on the homepage, a Continue Listening card is always there, ready to drop you back into your story mid-sentence.',
   },
   {
     icon: Moon,

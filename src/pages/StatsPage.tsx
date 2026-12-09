@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { BookOpen, Clock, Flame, Gauge, Settings, Trophy, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { savePreferences, useAuth } from '../lib/auth'
+import { mergeGuestData, savePreferences, useAuth } from '../lib/auth'
 import { formatDurationLong } from '../lib/format'
 import { useListeningLogs } from '../lib/listening'
 import { useAllShelves } from '../lib/localShelves'
@@ -217,6 +217,14 @@ export default function StatsPage() {
   const shelves = useAllShelves()
   const goals = useGoals()
   const [goalsOpen, setGoalsOpen] = useState(false)
+  const { user } = useAuth()
+  const userId = user?.id ?? null
+
+  // Opening Stats reconciles this device with the account: unsynced local
+  // listening uploads, and changes made on other devices pull down.
+  useEffect(() => {
+    if (userId) void mergeGuestData()
+  }, [userId])
 
   const streaks = useMemo(() => computeStreaks(logs), [logs])
   const totalSeconds = useMemo(() => totalListenedSeconds(logs), [logs])
