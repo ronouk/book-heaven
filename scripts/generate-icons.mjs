@@ -4,8 +4,8 @@ import sharp from 'sharp'
 
 const root = path.resolve(import.meta.dirname, '..')
 const logoSvg = readFileSync(path.join(root, 'public', 'logo.svg'), 'utf8').replaceAll(
-  '#4F46E5',
-  '#818CF8',
+  '#22C55E',
+  '#4ADE80',
 )
 const outDir = path.join(root, 'public', 'icons')
 mkdirSync(outDir, { recursive: true })

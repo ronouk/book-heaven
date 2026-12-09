@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import net from 'node:net'
 import path from 'node:path'
 import os from 'node:os'
 import react from '@vitejs/plugin-react'
@@ -14,6 +15,37 @@ const hasCerts = fs.existsSync(keyPath) && fs.existsSync(certPath)
 // Subpath deploys (e.g. GitHub Pages project sites) set VITE_BASE=/book-heaven/.
 const base = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '').VITE_BASE ?? '/'
 
+// The API server (port 4000) is optional in dev: the frontend's guest mode
+// works without it, and on GitHub Pages there is no API at all. Probing before
+// proxying lets a missing backend answer 404 quietly (every API caller treats
+// non-OK as guest mode) instead of logging ECONNREFUSED traces per request.
+// The result is cached for 5s so a backend started/stopped mid-session is
+// picked up quickly without a probe per request.
+let apiUp: boolean | null = null
+let apiCheckedAt = 0
+async function isApiUp(): Promise<boolean> {
+  if (apiUp !== null && Date.now() - apiCheckedAt < 5000) return apiUp
+  apiUp = await new Promise<boolean>((resolve) => {
+    const socket = net.connect(4000, '127.0.0.1')
+    socket.once('connect', () => {
+      socket.destroy()
+      resolve(true)
+    })
+    socket.once('error', () => resolve(false))
+    socket.setTimeout(500, () => {
+      socket.destroy()
+      resolve(false)
+    })
+  })
+  apiCheckedAt = Date.now()
+  return apiUp
+}
+
+const apiProxy = {
+  target: 'http://localhost:4000',
+  bypass: async () => ((await isApiUp()) ? undefined : false),
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   base,
@@ -27,7 +59,7 @@ export default defineConfig({
         name: 'Book Heaven',
         short_name: 'Book Heaven',
         description: 'Free public-domain audiobooks with listening streaks and offline playback.',
-        theme_color: '#4F46E5',
+        theme_color: '#22C55E',
         background_color: '#090D16',
         display: 'standalone',
         start_url: base,
@@ -47,16 +79,27 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/archive\.org\/(advancedsearch|metadata|download)\//,
-            handler: 'NetworkFirst',
+            // Search results and book metadata change slowly; serving the
+            // cached copy instantly (and refreshing it in the background)
+            // makes repeat searches/refinements feel immediate.
+            urlPattern: /^https:\/\/archive\.org\/(advancedsearch|metadata)\//,
+            handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'archive-metadata',
-              expiration: { maxAgeSeconds: 60 * 60 * 24, maxEntries: 200 },
+              expiration: { maxAgeSeconds: 60 * 60 * 24, maxEntries: 300 },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/archive\.org\/download\//,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'archive-downloads',
+              expiration: { maxAgeSeconds: 60 * 60 * 24, maxEntries: 20 },
             },
           },
           {
             urlPattern: /^https:\/\/openlibrary\.org\/search\.json/,
-            handler: 'NetworkFirst',
+            handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'openlibrary-search',
               expiration: { maxAgeSeconds: 60 * 60 * 24 * 7, maxEntries: 300 },
@@ -77,7 +120,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:4000',
+      '/api': apiProxy,
     },
     ...(hasCerts && {
       https: {
@@ -88,7 +131,7 @@ export default defineConfig({
   },
   preview: {
     proxy: {
-      '/api': 'http://localhost:4000',
+      '/api': apiProxy,
     },
   },
 })

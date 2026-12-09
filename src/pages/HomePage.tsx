@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { startGoogleSignIn, useAuth } from '../lib/auth'
 import { searchBooks, type BookSummary } from '../lib/archive'
+import { prefetchBrowse, prefetchRoute, scheduleIdlePrefetch } from '../lib/prefetch'
 import { cn } from '../lib/cn'
 import BookCard from '../components/BookCard'
 import HomeStatsStrip from '../components/HomeStatsStrip'
@@ -21,10 +22,12 @@ const GENRES = [
 function Section({
   title,
   viewAllTo,
+  onViewAllIntent,
   children,
 }: {
   title: string
   viewAllTo: string
+  onViewAllIntent?: () => void
   children: ReactNode
 }) {
   return (
@@ -33,6 +36,8 @@ function Section({
         <h2 className="font-serif text-2xl font-bold">{title}</h2>
         <Link
           to={viewAllTo}
+          onMouseEnter={onViewAllIntent}
+          onFocus={onViewAllIntent}
           className="flex min-h-11 items-center gap-1 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
         >
           View all <ArrowRight className="h-4 w-4" />
@@ -46,13 +51,41 @@ function Section({
 const GRID_INITIAL_COUNT = 8
 const GRID_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4'
 
-function BookGrid({ loader }: { loader: (signal: AbortSignal) => Promise<BookSummary[]> }) {
+function BookGrid({
+  loader,
+  defer = false,
+}: {
+  loader: (signal: AbortSignal) => Promise<BookSummary[]>
+  // Deferred grids (below the fold) start fetching only when approached, so
+  // they don't compete with the first grid for IA/metadata connection slots.
+  defer?: boolean
+}) {
   const [books, setBooks] = useState<BookSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [retryNonce, setRetryNonce] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const [started, setStarted] = useState(!defer)
+  const rootRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
+    if (started) return
+    const el = rootRef.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setStarted(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '800px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [started])
+
+  useEffect(() => {
+    if (!started) return
     const controller = new AbortController()
     loader(controller.signal)
       .then(setBooks)
@@ -62,11 +95,11 @@ function BookGrid({ loader }: { loader: (signal: AbortSignal) => Promise<BookSum
     return () => controller.abort()
     // loader identity is stable per mount site; retryNonce drives refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [retryNonce])
+  }, [started, retryNonce])
 
   if (error) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-subtle bg-surface px-4 py-5" role="alert">
+      <div ref={rootRef} className="flex flex-wrap items-center gap-3 rounded-xl border border-subtle bg-surface px-4 py-5" role="alert">
         <p className="text-sm text-secondary">{error}</p>
         <button
           type="button"
@@ -84,7 +117,7 @@ function BookGrid({ loader }: { loader: (signal: AbortSignal) => Promise<BookSum
 
   if (!books) {
     return (
-      <div className={GRID_CLASS} role="status" aria-label="Loading books">
+      <div ref={rootRef} className={GRID_CLASS} role="status" aria-label="Loading books">
         {Array.from({ length: GRID_INITIAL_COUNT }).map((_, i) => (
           <div key={i} className="flex flex-col gap-2">
             <div className="aspect-[2/3] w-full animate-pulse rounded-xl bg-elevated" />
@@ -99,7 +132,7 @@ function BookGrid({ loader }: { loader: (signal: AbortSignal) => Promise<BookSum
   const visible = expanded ? books : books.slice(0, GRID_INITIAL_COUNT)
 
   return (
-    <>
+    <div ref={rootRef}>
       <div className={GRID_CLASS}>
         {visible.map((book) => (
           <BookCard key={book.identifier} book={book} />
@@ -117,13 +150,19 @@ function BookGrid({ loader }: { loader: (signal: AbortSignal) => Promise<BookSum
           </button>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
 export default function HomePage() {
   const { user, firebaseConfigured, loading } = useAuth()
   const [signInNotice, setSignInNotice] = useState<string | null>(null)
+
+  // Warm Browse/Library/Stats chunks + Browse search data at idle time, so
+  // navigating away from the homepage feels instant.
+  useEffect(() => {
+    scheduleIdlePrefetch()
+  }, [])
 
   const handleGoogle = () => {
     if (loading) return
@@ -150,6 +189,8 @@ export default function HomePage() {
           {user ? (
             <Link
               to="/library"
+              onMouseEnter={() => prefetchRoute('library')}
+              onFocus={() => prefetchRoute('library')}
               className="flex min-h-12 items-center rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Go to My Library
@@ -166,6 +207,8 @@ export default function HomePage() {
           )}
           <Link
             to="/browse"
+            onMouseEnter={() => prefetchBrowse()}
+            onFocus={() => prefetchBrowse()}
             className="flex min-h-12 items-center rounded-full border border-subtle bg-surface px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             Browse Catalog
@@ -184,6 +227,8 @@ export default function HomePage() {
         <div className="flex gap-2">
           <Link
             to="/browse"
+            onMouseEnter={() => prefetchBrowse()}
+            onFocus={() => prefetchBrowse()}
             className="flex min-h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white"
           >
             All
@@ -192,6 +237,8 @@ export default function HomePage() {
             <Link
               key={genre}
               to={`/browse?genre=${encodeURIComponent(genre)}`}
+              onMouseEnter={() => prefetchBrowse({ genre })}
+              onFocus={() => prefetchBrowse({ genre })}
               className={cn(
                 'flex min-h-11 shrink-0 items-center rounded-full border border-subtle bg-surface px-4 text-sm font-medium',
                 'text-secondary transition hover:border-accent hover:text-accent',
@@ -203,14 +250,19 @@ export default function HomePage() {
         </div>
       </nav>
 
-      <Section title="Trending Classics" viewAllTo="/browse">
+      <Section title="Trending Classics" viewAllTo="/browse" onViewAllIntent={() => prefetchBrowse()}>
         <BookGrid
           loader={(signal) => searchBooks({ sort: 'popular', rows: 24, signal }).then((r) => r.books)}
         />
       </Section>
 
-      <Section title="New LibriVox Releases" viewAllTo="/browse?source=librivox">
+      <Section
+        title="New LibriVox Releases"
+        viewAllTo="/browse?source=librivox"
+        onViewAllIntent={() => prefetchBrowse({ source: 'librivox' })}
+      >
         <BookGrid
+          defer
           loader={(signal) =>
             searchBooks({ source: 'librivox', sort: 'newest', rows: 24, signal }).then((r) => r.books)
           }

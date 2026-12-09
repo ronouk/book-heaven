@@ -18,9 +18,13 @@ import { useOfflineChapter } from '../../lib/offlineAudio'
 import { usePlayer, type SleepMode } from '../../player/PlayerContext'
 import { cn } from '../../lib/cn'
 import BookCover from '../BookCover'
+import ConfirmDialog from '../ConfirmDialog'
 import SeekBar from './SeekBar'
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5]
+
+const QUEUE_RING_RADIUS = 19
+const QUEUE_RING_CIRCUMFERENCE = 2 * Math.PI * QUEUE_RING_RADIUS
 
 const SLEEP_OPTIONS: Array<{ label: string; mode: SleepMode }> = [
   { label: 'Off', mode: { kind: 'off' } },
@@ -49,6 +53,7 @@ function QueueRow({
   durationSeconds,
   active,
   playing,
+  downloadPercent,
   onSelect,
 }: {
   identifier: string
@@ -57,6 +62,9 @@ function QueueRow({
   durationSeconds: number
   active: boolean
   playing: boolean
+  // 0-100 while this chapter is downloading (visual only here — cancelling
+  // happens from the download button above), null otherwise.
+  downloadPercent: number | null
   onSelect: () => void
 }) {
   const downloaded = useOfflineChapter(identifier, index)
@@ -84,7 +92,26 @@ function QueueRow({
       <span className={cn('min-w-0 flex-1 truncate text-sm', active ? 'font-semibold text-primary' : 'text-secondary')}>
         {title}
       </span>
-      {downloaded && <Download className="h-4 w-4 shrink-0 text-success" aria-label="Downloaded offline" />}
+      {downloadPercent !== null ? (
+        <span title={`Downloading ${downloadPercent}%`} className="shrink-0">
+          <svg viewBox="0 0 44 44" className="h-7 w-7 -rotate-90" aria-hidden="true">
+            <circle cx="22" cy="22" r={QUEUE_RING_RADIUS} fill="none" strokeWidth="5" className="stroke-elevated" />
+            <circle
+              cx="22"
+              cy="22"
+              r={QUEUE_RING_RADIUS}
+              fill="none"
+              strokeWidth="5"
+              strokeLinecap="round"
+              className="stroke-accent transition-[stroke-dashoffset] duration-200 ease-out"
+              strokeDasharray={QUEUE_RING_CIRCUMFERENCE}
+              strokeDashoffset={QUEUE_RING_CIRCUMFERENCE - (downloadPercent / 100) * QUEUE_RING_CIRCUMFERENCE}
+            />
+          </svg>
+        </span>
+      ) : (
+        downloaded && <Download className="h-4 w-4 shrink-0 text-success" aria-label="Downloaded offline" />
+      )}
       <span className="tabular shrink-0 text-sm text-muted">{formatDuration(durationSeconds)}</span>
     </button>
   )
@@ -95,11 +122,13 @@ export default function PlayerSheet() {
   const { book, chapter, expanded } = player
   const [now, setNow] = useState(() => Date.now())
   const chapterDownloaded = useOfflineChapter(book?.identifier ?? '', player.chapterIndex)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     if (!expanded) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') player.setExpanded(false)
+      // Escape closes the confirm dialog first; only then the player itself.
+      if (e.key === 'Escape' && !confirmDelete) player.setExpanded(false)
     }
     document.addEventListener('keydown', onKey)
     const previousOverflow = document.body.style.overflow
@@ -108,7 +137,7 @@ export default function PlayerSheet() {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = previousOverflow
     }
-  }, [expanded, player])
+  }, [expanded, player, confirmDelete])
 
   useEffect(() => {
     if (player.sleepMode.kind !== 'minutes') return
@@ -121,6 +150,26 @@ export default function PlayerSheet() {
   const skipBy = (delta: number) =>
     player.seek(Math.min(Math.max(player.currentTime + delta, 0), player.duration || 0))
   const remaining = Math.max(player.duration - player.currentTime, 0)
+
+  // Mirror of the detail-page hero: the button for the chapter currently
+  // transferring fills with progress, glows, and cancels on tap. `current`
+  // on the download state is 1-based for both download kinds.
+  const downloadState = player.downloadState
+  const downloadingThisChapter =
+    downloadState !== null &&
+    downloadState.identifier === book.identifier &&
+    (downloadState.kind === 'all'
+      ? downloadState.current === player.chapterIndex + 1
+      : downloadState.chapterIndex === player.chapterIndex)
+  const chapterDownloadPercent =
+    downloadingThisChapter && downloadState
+      ? Math.min(100, Math.max(0, downloadState.chapterPercent))
+      : 0
+  const queueDownloadPercent = (index: number): number | null => {
+    if (!downloadState || downloadState.identifier !== book.identifier) return null
+    const activeIndex = downloadState.kind === 'all' ? downloadState.current - 1 : downloadState.chapterIndex
+    return activeIndex === index ? Math.min(100, Math.max(0, downloadState.chapterPercent)) : null
+  }
 
   const sideButton =
     'flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary'
@@ -293,11 +342,34 @@ export default function PlayerSheet() {
           {chapterDownloaded ? (
             <button
               type="button"
-              onClick={() => void player.deleteChapterDownload(book.identifier, player.chapterIndex)}
+              onClick={() => setConfirmDelete(true)}
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-subtle bg-surface px-5 text-sm font-semibold text-secondary transition hover:bg-elevated"
             >
               <Trash2 className="h-5 w-5" /> Delete offline copy of this chapter
             </button>
+          ) : downloadingThisChapter && downloadState ? (
+            <span className="download-glow relative block rounded-full">
+              <button
+                type="button"
+                onClick={() =>
+                  downloadState.kind === 'all'
+                    ? player.cancelAllDownloads(book.identifier)
+                    : player.cancelChapterDownload(book.identifier, player.chapterIndex)
+                }
+                aria-label={`Cancel download (${chapterDownloadPercent}%)`}
+                title={`Downloading ${chapterDownloadPercent}% — tap to cancel`}
+                className="relative flex min-h-12 w-full items-center justify-center overflow-hidden rounded-full border border-subtle bg-surface px-5 text-sm font-semibold text-primary"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 bg-accent/20 transition-[width] duration-200 ease-out"
+                  style={{ width: `${chapterDownloadPercent}%` }}
+                />
+                <span className="relative flex items-center gap-2">
+                  <X className="h-5 w-5 text-streak" /> Cancel Download ({chapterDownloadPercent}%)
+                </span>
+              </button>
+            </span>
           ) : (
             <button
               type="button"
@@ -308,7 +380,7 @@ export default function PlayerSheet() {
               <Download className="h-5 w-5" /> Download this chapter offline
             </button>
           )}
-          {player.downloadState && (
+          {player.downloadState && !downloadingThisChapter && (
             <p className="tabular mt-2 text-center text-xs text-secondary" role="status">
               {player.downloadState.label} {player.downloadState.percent}%
             </p>
@@ -324,7 +396,7 @@ export default function PlayerSheet() {
           <h3 className="text-sm font-semibold">
             Chapters <span className="tabular font-normal text-muted">({book.chapters.length})</span>
           </h3>
-          <ol className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-subtle bg-surface">
+          <ol className="mt-2 overflow-hidden rounded-xl border border-subtle bg-surface">
             {book.chapters.map((queuedChapter, index) => (
               <QueueRow
                 key={queuedChapter.fileName}
@@ -334,12 +406,25 @@ export default function PlayerSheet() {
                 durationSeconds={queuedChapter.durationSeconds}
                 active={index === player.chapterIndex}
                 playing={player.isPlaying}
+                downloadPercent={queueDownloadPercent(index)}
                 onSelect={() => player.selectChapter(index)}
               />
             ))}
           </ol>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete offline copy?"
+        message={`Delete “${chapter.title}” from this device? You'll need to download it again to listen offline.`}
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => {
+          setConfirmDelete(false)
+          void player.deleteChapterDownload(book.identifier, player.chapterIndex)
+        }}
+        onClose={() => setConfirmDelete(false)}
+      />
     </div>
   )
 }

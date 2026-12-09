@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronDown, Clock, Download, Loader2, Pause, Play, Plus, Search, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Clock, Download, Pause, Play, Plus, Search, Trash2, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { coverUrl, fetchBook, sourceLabel, type BookDetail, type Chapter } from '../lib/archive'
 import { formatDuration, formatDurationLong } from '../lib/format'
@@ -9,23 +9,79 @@ import { useOfflineChapter, useOfflineCount } from '../lib/offlineAudio'
 import { usePlayer } from '../player/PlayerContext'
 import { cn } from '../lib/cn'
 import BookCover from '../components/BookCover'
+import ConfirmDialog from '../components/ConfirmDialog'
+
+const CHAPTER_RING_RADIUS = 19
+const CHAPTER_RING_CIRCUMFERENCE = 2 * Math.PI * CHAPTER_RING_RADIUS
 
 function ChapterOfflineButton({ book, chapter }: { book: BookDetail; chapter: Chapter }) {
   const player = usePlayer()
   const downloaded = useOfflineChapter(book.identifier, chapter.index)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const downloadingThis =
-    player.downloadState !== null && player.downloadState.current === chapter.index + 1
+    player.downloadState !== null &&
+    player.downloadState.identifier === book.identifier &&
+    player.downloadState.current === chapter.index + 1
+  const chapterPercent = downloadingThis
+    ? Math.min(100, Math.max(0, player.downloadState?.chapterPercent ?? 0))
+    : 0
 
   if (downloaded) {
     return (
+      <>
+        <button
+          type="button"
+          onClick={() => setConfirmOpen(true)}
+          aria-label={`Remove ${chapter.title} offline copy`}
+          title="Saved offline — tap to delete"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-success transition hover:bg-elevated"
+        >
+          <Trash2 className="h-5 w-5" />
+        </button>
+        <ConfirmDialog
+          open={confirmOpen}
+          title="Delete offline copy?"
+          message={`Delete “${chapter.title}” from this device? You'll need to download it again to listen offline.`}
+          confirmLabel="Delete"
+          destructive
+          onConfirm={() => {
+            setConfirmOpen(false)
+            void player.deleteChapterDownload(book.identifier, chapter.index)
+          }}
+          onClose={() => setConfirmOpen(false)}
+        />
+      </>
+    )
+  }
+
+  if (downloadingThis) {
+    return (
       <button
         type="button"
-        onClick={() => void player.deleteChapterDownload(book.identifier, chapter.index)}
-        aria-label={`Remove ${chapter.title} offline copy`}
-        title="Saved offline — tap to delete"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-success transition hover:bg-elevated"
+        onClick={() =>
+          player.downloadState?.kind === 'all'
+            ? player.cancelAllDownloads(book.identifier)
+            : player.cancelChapterDownload(book.identifier, chapter.index)
+        }
+        aria-label={`Cancel download of ${chapter.title} (${chapterPercent}%)`}
+        title={`Downloading ${chapterPercent}% — tap to cancel`}
+        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition hover:bg-elevated"
       >
-        <Trash2 className="h-5 w-5" />
+        <svg viewBox="0 0 44 44" className="absolute inset-0 h-11 w-11 -rotate-90" aria-hidden="true">
+          <circle cx="22" cy="22" r={CHAPTER_RING_RADIUS} fill="none" strokeWidth="3" className="stroke-elevated" />
+          <circle
+            cx="22"
+            cy="22"
+            r={CHAPTER_RING_RADIUS}
+            fill="none"
+            strokeWidth="3"
+            strokeLinecap="round"
+            className="stroke-accent transition-[stroke-dashoffset] duration-200 ease-out"
+            strokeDasharray={CHAPTER_RING_CIRCUMFERENCE}
+            strokeDashoffset={CHAPTER_RING_CIRCUMFERENCE - (chapterPercent / 100) * CHAPTER_RING_CIRCUMFERENCE}
+          />
+        </svg>
+        <X className="relative h-4 w-4 text-streak" />
       </button>
     )
   }
@@ -39,7 +95,7 @@ function ChapterOfflineButton({ book, chapter }: { book: BookDetail; chapter: Ch
       title="Download this chapter offline"
       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-primary disabled:opacity-50"
     >
-      {downloadingThis ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
+      <Download className="h-5 w-5" />
     </button>
   )
 }
@@ -161,6 +217,20 @@ export default function BookDetailPage() {
 
   const isCurrentBook = player.book?.identifier === book.identifier
   const allDownloaded = book.chapters.length > 0 && offlineCount >= book.chapters.length
+  const activeDownload =
+    player.downloadState && player.downloadState.identifier === book.identifier
+      ? player.downloadState
+      : null
+  // The hero fill tracks the whole book: a full download uses its overall
+  // percent, while a single-chapter download scales that chapter's progress
+  // into the book total instead of filling the button for one chapter.
+  const activeDownloadPercent = activeDownload
+    ? activeDownload.kind === 'all'
+      ? activeDownload.percent
+      : Math.round(
+          ((offlineCount + activeDownload.chapterPercent / 100) / Math.max(1, book.chapters.length)) * 100,
+        )
+    : 0
   const currentShelfValue = shelf?.status ?? ''
   const shelfDirty = pendingShelf !== currentShelfValue
 
@@ -279,27 +349,54 @@ export default function BookDetailPage() {
               ) : (
                 <Play className="h-5 w-5 fill-current" />
               )}
-              {isCurrentBook && player.isPlaying
-                ? 'Pause'
-                : shelf?.status === 'FINISHED_READING'
-                  ? 'Listen Again'
-                  : 'Play / Resume'}
+              {isCurrentBook && player.isPlaying ? 'Pause' : 'Play'}
             </button>
+            <span className={cn('relative inline-flex rounded-full', activeDownload && 'download-glow')}>
             <button
               type="button"
-              disabled={player.downloadState !== null || book.chapters.length === 0}
-              onClick={() => void player.downloadAll(book)}
-              className="flex min-h-12 items-center gap-2 rounded-full border border-subtle bg-surface px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
+              disabled={!activeDownload && (player.downloadState !== null || book.chapters.length === 0)}
+              onClick={() =>
+                activeDownload
+                  ? activeDownload.kind === 'all'
+                    ? player.cancelAllDownloads(book.identifier)
+                    : player.cancelChapterDownload(book.identifier, activeDownload.chapterIndex ?? 0)
+                  : void player.downloadAll(book)
+              }
+              aria-label={activeDownload ? `Cancel download (${activeDownloadPercent}%)` : undefined}
+              title={
+                activeDownload
+                  ? `Downloading ${activeDownloadPercent}% — tap to cancel`
+                  : 'Save the full audiobook on this device for offline listening in the app'
+              }
+              className="relative flex min-h-12 items-center overflow-hidden rounded-full border border-subtle bg-surface px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
             >
-              {allDownloaded ? <Check className="h-5 w-5 text-success" /> : <Download className="h-5 w-5" />}
-              {player.downloadState
-                ? `Downloading… ${player.downloadState.percent}%`
-                : allDownloaded
-                  ? 'Offline Copy Saved'
-                  : offlineCount > 0
-                    ? `Download Offline (${offlineCount}/${book.chapters.length})`
-                    : 'Download Offline (PWA)'}
+              {activeDownload && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 bg-accent/20 transition-[width] duration-200 ease-out"
+                  style={{ width: `${Math.min(100, Math.max(0, activeDownloadPercent))}%` }}
+                />
+              )}
+              <span className="relative flex items-center gap-2">
+                {activeDownload ? (
+                  <X className="h-5 w-5 text-streak" />
+                ) : allDownloaded ? (
+                  <Check className="h-5 w-5 text-success" />
+                ) : (
+                  <Download className="h-5 w-5" />
+                )}
+                {activeDownload
+                  ? `Cancel Download (${activeDownloadPercent}%)`
+                  : player.downloadState
+                    ? 'Downloading…'
+                    : allDownloaded
+                      ? 'Offline Copy Saved'
+                      : offlineCount > 0
+                        ? `Download Offline (${offlineCount}/${book.chapters.length})`
+                        : 'Download Offline'}
+              </span>
             </button>
+            </span>
             {player.downloadError && (
               <p className="w-full text-sm text-streak" role="alert">
                 {player.downloadError}

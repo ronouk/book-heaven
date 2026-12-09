@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { sourceLabel, type BookSummary } from '../lib/archive'
 import { formatCount } from '../lib/format'
 import { SHELF_LABELS, useShelf } from '../lib/localShelves'
+import { prefetchBookDetail } from '../lib/prefetch'
 import { usePlayer } from '../player/PlayerContext'
 import { cn } from '../lib/cn'
 import BookCover from './BookCover'
@@ -23,6 +24,8 @@ export default function BookCard({ book }: { book: BookSummary }) {
       <div className="relative">
         <Link
           to={bookUrl}
+          onMouseEnter={() => prefetchBookDetail(book.identifier)}
+          onFocus={() => prefetchBookDetail(book.identifier)}
           className="block overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           aria-label={`View details for ${book.title}`}
         >

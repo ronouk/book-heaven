@@ -1,13 +1,18 @@
+import { lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import AuthSync from './components/AuthSync'
-import BookDetailPage from './pages/BookDetailPage'
-import BrowsePage from './pages/BrowsePage'
 import HomePage from './pages/HomePage'
-import LibraryPage from './pages/LibraryPage'
 import PlaceholderPage from './pages/PlaceholderPage'
-import StatsPage from './pages/StatsPage'
 import PlayerProvider from './player/PlayerContext'
+
+// Lazy routes keep the landing bundle small; src/lib/prefetch.ts warms these
+// chunks during idle time / on link intent so navigation stays instant.
+const AboutPage = lazy(() => import('./pages/AboutPage'))
+const BrowsePage = lazy(() => import('./pages/BrowsePage'))
+const BookDetailPage = lazy(() => import('./pages/BookDetailPage'))
+const LibraryPage = lazy(() => import('./pages/LibraryPage'))
+const StatsPage = lazy(() => import('./pages/StatsPage'))
 
 export default function App() {
   return (
@@ -21,6 +26,7 @@ export default function App() {
             <Route path="book/:identifier" element={<BookDetailPage />} />
             <Route path="library" element={<LibraryPage />} />
             <Route path="stats" element={<StatsPage />} />
+            <Route path="about" element={<AboutPage />} />
             <Route path="*" element={<PlaceholderPage title="Page not found" step="This page does not exist in Book Heaven." />} />
           </Route>
         </Routes>

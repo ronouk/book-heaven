@@ -87,6 +87,56 @@ export function coverFallbackUrl(identifier: string): string {
   return `https://covers.openlibrary.org/b/ia/${encodeURIComponent(identifier)}-L.jpg`
 }
 
+/**
+ * Tiny concurrency limiter. Open Library 429-throttles bursts, and a fetch
+ * timeout starts ticking while the request still waits for a browser
+ * connection slot — so lookups must only issue (and start their timeout)
+ * when a slot is actually free.
+ */
+function createLimiter(limit: number) {
+  let active = 0
+  const waiters: Array<() => void> = []
+  return async function runLimited<T>(task: () => Promise<T>): Promise<T> {
+    if (active >= limit) {
+      // The finishing task hands its slot directly to the woken waiter.
+      await new Promise<void>((resolve) => waiters.push(resolve))
+    } else {
+      active++
+    }
+    try {
+      return await task()
+    } finally {
+      const next = waiters.shift()
+      if (next) next()
+      else active--
+    }
+  }
+}
+
+const runOpenLibraryLimited = createLimiter(3)
+// 6 matches the browser's per-host connection cap, so duration verification
+// rounds don't serialize on the limiter itself.
+const runMetadataLimited = createLimiter(6)
+
+// Circuit breaker: Open Library is best-effort enrichment and must never
+// block search. After 3 consecutive failures (timeout/429/network) all
+// lookups are skipped for a minute instead of burning seconds each.
+let olConsecutiveFailures = 0
+let olDownUntil = 0
+function olCircuitOpen(): boolean {
+  return Date.now() < olDownUntil
+}
+function noteOlFailure() {
+  olConsecutiveFailures++
+  if (olConsecutiveFailures >= 3) {
+    olDownUntil = Date.now() + 60000
+    olConsecutiveFailures = 0
+  }
+}
+function noteOlSuccess() {
+  olConsecutiveFailures = 0
+}
+
 const openLibraryCoverCache = new Map<string, Promise<string | null>>()
 
 /**
@@ -98,19 +148,36 @@ export function fetchOpenLibraryCover(title: string, author: string): Promise<st
   const key = `${title.trim().toLowerCase()}|${author.trim().toLowerCase()}`
   const cached = openLibraryCoverCache.get(key)
   if (cached) return cached
+  if (olCircuitOpen()) return Promise.resolve(null)
+  let failed = false
   const promise = (async () => {
     try {
       const params = new URLSearchParams({ title, author, fields: 'cover_i', limit: '5' })
-      const res = await fetch(`https://openlibrary.org/search.json?${params.toString()}`)
-      if (!res.ok) return null
+      const res = await runOpenLibraryLimited(() =>
+        fetch(`https://openlibrary.org/search.json?${params.toString()}`, {
+          signal: AbortSignal.timeout(3000),
+        }),
+      )
+      if (!res.ok) {
+        failed = true
+        noteOlFailure()
+        return null
+      }
+      noteOlSuccess()
       const data = (await res.json()) as { docs?: Array<{ cover_i?: number }> }
       const doc = (data.docs ?? []).find((d) => typeof d.cover_i === 'number' && d.cover_i > 0)
       return doc?.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : null
     } catch {
+      failed = true
+      noteOlFailure()
       return null
     }
   })()
   openLibraryCoverCache.set(key, promise)
+  // A throttled/timed-out lookup must not poison this title for the session.
+  void promise.then(() => {
+    if (failed) openLibraryCoverCache.delete(key)
+  })
   return promise
 }
 
@@ -138,11 +205,22 @@ export function fetchOpenLibraryAuthor(title: string): Promise<string | null> {
   const key = tokens.join(' ')
   const cached = openLibraryAuthorCache.get(key)
   if (cached) return cached
-  const promise = (async () => {
+  if (olCircuitOpen()) return Promise.resolve(null)
+  let failed = false
+  const attempt = async (): Promise<string | null> => {
     try {
       const params = new URLSearchParams({ title: key, fields: 'title,author_name', limit: '5' })
-      const res = await fetch(`https://openlibrary.org/search.json?${params.toString()}`)
-      if (!res.ok) return null
+      const res = await runOpenLibraryLimited(() =>
+        fetch(`https://openlibrary.org/search.json?${params.toString()}`, {
+          signal: AbortSignal.timeout(3000),
+        }),
+      )
+      if (!res.ok) {
+        failed = true
+        noteOlFailure()
+        return null
+      }
+      noteOlSuccess()
       const data = (await res.json()) as { docs?: Array<{ title?: string; author_name?: string[] }> }
       const itemTokens = new Set(tokens)
       for (const doc of data.docs ?? []) {
@@ -157,14 +235,25 @@ export function fetchOpenLibraryAuthor(title: string): Promise<string | null> {
       }
       return null
     } catch {
+      failed = true
+      noteOlFailure()
       return null
     }
-  })()
+  }
+  const promise = attempt()
   openLibraryAuthorCache.set(key, promise)
+  void promise.then(() => {
+    if (failed) openLibraryAuthorCache.delete(key)
+  })
   return promise
 }
 
-const BOOK_COLLECTIONS = ['librivoxaudio', 'gutenberg', 'audio_bookspoetry']
+// Book sources, partitioned so each item matches exactly one stream (the
+// partition order mirrors sourceLabel's priority: LibriVox > Gutenberg >
+// Internet Archive). A doc's source is then known from its stream, which
+// lets search skip IA's `collection` field entirely: that field carries
+// every user "fav-*" list (up to 2,029 entries per item — 400KB per 48-row
+// page vs 13KB without it, and up to 23s cold; probed live).
 
 export function sourceLabel(book: Pick<BookSummary, 'collections'>): string {
   if (book.collections.includes('librivoxaudio')) return 'LibriVox'
@@ -191,7 +280,6 @@ interface IaSearchDoc {
   date?: string
   runtime?: string
   avg_rating?: number
-  collection?: string[]
   subject?: string | string[]
 }
 
@@ -236,6 +324,91 @@ function escapeSolrText(text: string): string {
   return text.replace(/["\\/+&|!(){}[\]^~*?:-]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
+const durationCache = new Map<string, Promise<number | null>>()
+
+/**
+ * Single-shot total runtime from chapter files, for verifying items whose
+ * search-index runtime is missing. Deliberately NOT fetchBook: its 3x20s
+ * retries would block a whole search page on one stalled item. Returns null
+ * when unknown (timeout/error), in which case the item is kept.
+ */
+function fetchTotalDuration(identifier: string): Promise<number | null> {
+  const cached = durationCache.get(identifier)
+  if (cached) return cached
+  const promise = (async () => {
+    try {
+      const res = await runMetadataLimited(() =>
+        fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`, {
+          signal: AbortSignal.timeout(8000),
+        }),
+      )
+      if (!res.ok) return null
+      const data = (await res.json()) as IaMetadata
+      if (!data.server || !data.dir) return null
+      return normalizeChapters(data.files ?? [], data.server, data.dir).reduce(
+        (sum, c) => sum + c.durationSeconds,
+        0,
+      )
+    } catch {
+      return null
+    }
+  })()
+  durationCache.set(identifier, promise)
+  void promise.then((total) => {
+    if (total === null) durationCache.delete(identifier)
+  })
+  return promise
+}
+
+async function verifyDurations(books: BookSummary[]): Promise<BookSummary[]> {
+  const verified = await Promise.all(
+    books.map(async (b): Promise<BookSummary | null> => {
+      if (parseSearchRuntime(b.runtime) > 0) return b
+      const total = await fetchTotalDuration(b.identifier)
+      return total === null || total >= 600 ? b : null
+    }),
+  )
+  return verified.filter((b): b is BookSummary => b !== null)
+}
+
+export interface SearchResultPage {
+  books: BookSummary[]
+  total: number
+  hasMore: boolean
+}
+
+interface SearchStream {
+  parts: string[]
+  rawRows: number
+  olLookupCap: number
+  kind: 'book' | 'rescue'
+  knownCollections: string[]
+  nextRawPage: number
+  numFound: number
+  exhausted: boolean
+}
+
+interface SearchSession {
+  sig: string
+  queue: BookSummary[]
+  seen: Set<string>
+  pages: Map<number, SearchResultPage>
+  streams: SearchStream[]
+  chain: Promise<unknown>
+}
+
+// Per-filter-set sessions (bounded LRU): successive pages of one filter set
+// drain a shared queue refilled from IA raw pages, so every page returns a
+// full `rows` of usable books instead of however many survive post-filtering
+// (a raw page of 24 often yields only 2-4 usable books on text searches).
+// Several filter sets stay cached at once: the homepage runs two searches and
+// Browse reuses the trending one, so a single-slot cache made every
+// alternation restart cold.
+const sessions = new Map<string, SearchSession>()
+const MAX_SESSIONS = 6
+
+const RAW_ROWS = 48
+
 export async function searchBooks({
   query = '',
   genre = null,
@@ -245,34 +418,56 @@ export async function searchBooks({
   page = 1,
   rows = 24,
   signal,
-}: SearchParams): Promise<{ books: BookSummary[]; total: number }> {
+}: SearchParams): Promise<SearchResultPage> {
   // Books only: format:MP3 excludes audioless items, and browsing is
   // restricted to curated book collections so podcasts, sermons, music, and
   // random voice recordings never appear as "books". The one exception is an
   // explicit text search: creatorless uploads outside those collections
   // (e.g. "Harry Potter 1-7" in opensource_audio) may surface, but only if
-  // Open Library confirms a matching book/author below.
+  // Open Library confirms a matching book/author.
+  // The book pool and the rescue pool are queried separately: mixing
+  // opensource_audio into one downloads-sorted query floods page 1 with
+  // creatorless uploads (measured 46/48 rows on "harry potter"), burying
+  // the actual books and costing an Open Library call per junk item.
   // No creator/subject existence ranges here: measured live, they make IA's
   // Solr ~10x slower (9-15s vs ~1s); presence is enforced by the post-filter.
   const cleaned = escapeSolrText(query)
   const hasQuery = cleaned.length > 0
-  const parts = ['mediatype:audio', 'format:MP3']
-  if (source === 'librivox') parts.push('collection:librivoxaudio')
-  if (source === 'gutenberg') parts.push('collection:gutenberg')
-  if (source === 'archive') {
-    parts.push(hasQuery ? '(collection:audio_bookspoetry OR collection:opensource_audio)' : 'collection:audio_bookspoetry')
-    parts.push('-collection:librivoxaudio')
+  const withCommon = (collections: string[]): string[] => {
+    const parts = ['mediatype:audio', 'format:MP3', ...collections]
+    if (language !== 'all') parts.push(LANGUAGE_QUERY[language])
+    if (genre) parts.push(`subject:("${genre.replace(/"/g, '')}")`)
+    if (cleaned) parts.push(`(${cleaned})`)
+    return parts
   }
-  if (source === 'all') {
-    parts.push(
-      hasQuery
-        ? '(collection:librivoxaudio OR collection:gutenberg OR collection:audio_bookspoetry OR collection:opensource_audio)'
-        : '(collection:librivoxaudio OR collection:gutenberg OR collection:audio_bookspoetry)',
-    )
+  const bookStreamDefs = (): Array<{ collections: string[]; knownCollections: string[] }> => {
+    if (source === 'librivox')
+      return [{ collections: ['collection:librivoxaudio'], knownCollections: ['librivoxaudio'] }]
+    if (source === 'gutenberg')
+      return [{ collections: ['collection:gutenberg'], knownCollections: ['gutenberg'] }]
+    if (source === 'archive')
+      return [
+        {
+          collections: ['collection:audio_bookspoetry', '-collection:librivoxaudio'],
+          knownCollections: ['audio_bookspoetry'],
+        },
+      ]
+    return [
+      { collections: ['collection:librivoxaudio'], knownCollections: ['librivoxaudio'] },
+      {
+        collections: ['collection:gutenberg', '-collection:librivoxaudio'],
+        knownCollections: ['gutenberg'],
+      },
+      {
+        collections: [
+          'collection:audio_bookspoetry',
+          '-collection:librivoxaudio',
+          '-collection:gutenberg',
+        ],
+        knownCollections: ['audio_bookspoetry'],
+      },
+    ]
   }
-  if (language !== 'all') parts.push(LANGUAGE_QUERY[language])
-  if (genre) parts.push(`subject:("${genre.replace(/"/g, '')}")`)
-  if (cleaned) parts.push(`(${cleaned})`)
 
   const sortMap: Record<Exclude<BookSort, 'runtimeAsc' | 'runtimeDesc'>, string> = {
     popular: 'downloads desc',
@@ -281,25 +476,32 @@ export async function searchBooks({
     title: 'title asc',
   }
 
-  // IA rejects runtime sorts ([UNSUPPORTED_SORT], probed live), so runtime
-  // sorts fetch one large popular pool and sort/slice it client-side below.
-  const runtimeSort = sort === 'runtimeAsc' || sort === 'runtimeDesc'
-  const fetchPage = runtimeSort ? 1 : page
-  const fetchRows = runtimeSort ? Math.max(200, page * rows) : rows
-
-  const params = new URLSearchParams({ q: parts.join(' AND '), page: String(fetchPage), rows: String(fetchRows), output: 'json' })
-  for (const field of ['identifier', 'title', 'creator', 'downloads', 'date', 'runtime', 'collection', 'subject']) {
-    params.append('fl[]', field)
+  const fetchRawPage = async (
+    parts: string[],
+    rawPage: number,
+    rawRows: number,
+    sortSpec: string,
+  ): Promise<{ docs: IaSearchDoc[]; numFound: number }> => {
+    const params = new URLSearchParams({
+      q: parts.join(' AND '),
+      page: String(rawPage),
+      rows: String(rawRows),
+      output: 'json',
+    })
+    for (const field of ['identifier', 'title', 'creator', 'downloads', 'date', 'runtime', 'subject']) {
+      params.append('fl[]', field)
+    }
+    params.append('sort[]', sortSpec)
+    const timeoutSignal = AbortSignal.timeout(20000)
+    const fetchSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
+    const res = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, { signal: fetchSignal })
+    if (!res.ok) throw new Error(`Archive search failed (${res.status})`)
+    const data = (await res.json()) as { response: { numFound: number; docs: IaSearchDoc[] } }
+    return { docs: data.response.docs, numFound: data.response.numFound }
   }
-  params.append('sort[]', runtimeSort ? sortMap.popular : sortMap[sort])
 
-  const timeoutSignal = AbortSignal.timeout(30000)
-  const fetchSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
-  const res = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, { signal: fetchSignal })
-  if (!res.ok) throw new Error(`Archive search failed (${res.status})`)
-  const data = (await res.json()) as { response: { numFound: number; docs: IaSearchDoc[] } }
-
-  const books = data.response.docs.map((doc) => ({
+  const toSummaries = (docs: IaSearchDoc[]): BookSummary[] =>
+    docs.map((doc) => ({
       identifier: doc.identifier,
       title: doc.title ?? 'Untitled',
       author: toStringList(doc.creator).join(', ') || 'Unknown author',
@@ -307,64 +509,257 @@ export async function searchBooks({
       year: doc.date ? doc.date.slice(0, 4) : null,
       runtime: doc.runtime?.trim() ? doc.runtime.trim() : null,
       rating: doc.avg_rating ?? null,
-      collections: doc.collection ?? [],
+      // Set from the query stream that produced the doc (see bookStreamDefs);
+      // IA's own collection field is never fetched — see the note there.
+      collections: [],
       subjects: toStringList(doc.subject).flatMap((s) => s.split(';')).map((s) => s.trim()).filter(Boolean),
     }))
+
   // Belt-and-braces alongside the query filters: never list a book with no
   // author or no category. Items outside the curated book collections are
   // dropped unless they are creatorless uploads Open Library confirms.
-  const validated = await Promise.all(
-    books.map(async (b): Promise<BookSummary | null> => {
-      const inBookCollection = b.collections.some((c) => BOOK_COLLECTIONS.includes(c))
-      if (!inBookCollection) {
-        if (b.author !== 'Unknown author' || /\b(ost|soundtrack)\b/i.test(b.title)) return null
-        const author = await fetchOpenLibraryAuthor(b.title)
-        return author ? { ...b, author } : null
-      }
-      if (b.author === 'Unknown author') {
-        const author = await fetchOpenLibraryAuthor(b.title)
-        if (author) return { ...b, author }
-      }
-      return b
-    }),
-  )
-  // A book cannot be under 10 minutes.
-  const usable = validated.filter(
-    (b): b is BookSummary =>
-      b !== null &&
-      b.author !== 'Unknown author' &&
-      b.subjects.length > 0 &&
-      (parseSearchRuntime(b.runtime) === 0 || parseSearchRuntime(b.runtime) >= 600),
-  )
-  // The search index omits runtime for some uploads (e.g. 5-minute single
-  // tracks); verify those against their chapter files before listing them.
-  // On lookup failure keep the item rather than hide a book on transient errors.
-  const runtimeVerified = await Promise.all(
-    usable.map(async (b): Promise<BookSummary | null> => {
-      if (parseSearchRuntime(b.runtime) > 0) return b
-      try {
-        const detail = await fetchBook(b.identifier)
-        return detail.totalDurationSeconds >= 600 ? b : null
-      } catch {
+  const validateSummaries = async (
+    list: BookSummary[],
+    maxOlLookups: number,
+    inBookCollection: boolean,
+  ): Promise<BookSummary[]> => {
+    let olLookups = 0
+    const validated = await Promise.all(
+      list.map(async (b): Promise<BookSummary | null> => {
+        if (!inBookCollection) {
+          if (b.author !== 'Unknown author' || /\b(ost|soundtrack)\b/i.test(b.title)) return null
+          // Rescue batches cap lookups: the pool is mostly junk, and each
+          // lookup is a rate-limited Open Library round trip.
+          if (++olLookups > maxOlLookups) return null
+          const author = await fetchOpenLibraryAuthor(b.title)
+          return author ? { ...b, author } : null
+        }
+        if (b.author === 'Unknown author') {
+          // Same lookup budget as the rescue branch: callers that pass a cap
+          // (e.g. runtime-sort pools) skip author rescue entirely instead of
+          // paying a rate-limited Open Library round trip per item.
+          if (++olLookups > maxOlLookups) return b
+          const author = await fetchOpenLibraryAuthor(b.title)
+          if (author) return { ...b, author }
+        }
         return b
-      }
-    }),
-  )
-  const listed = runtimeVerified.filter((b): b is BookSummary => b !== null)
-  if (!runtimeSort) return { total: data.response.numFound, books: listed }
-
-  // Unknown runtimes (0) always sort last, in both directions.
-  const byRuntime = [...listed].sort((a, b) => {
-    const ra = parseSearchRuntime(a.runtime)
-    const rb = parseSearchRuntime(b.runtime)
-    if (ra === 0 || rb === 0) return ra === rb ? b.downloads - a.downloads : ra === 0 ? 1 : -1
-    const diff = ra - rb
-    return (sort === 'runtimeAsc' ? diff : -diff) || b.downloads - a.downloads
-  })
-  return {
-    total: byRuntime.length,
-    books: byRuntime.slice((page - 1) * rows, page * rows),
+      }),
+    )
+    return validated.filter((b): b is BookSummary => b !== null)
   }
+
+  // A book cannot be under 10 minutes. Items whose index runtime is missing
+  // (0) pass here and are verified against their chapter files afterwards.
+  const applyUsableRules = (list: BookSummary[]): BookSummary[] =>
+    list.filter(
+      (b) =>
+        b.author !== 'Unknown author' &&
+        b.subjects.length > 0 &&
+        (parseSearchRuntime(b.runtime) === 0 || parseSearchRuntime(b.runtime) >= 600),
+    )
+
+  const fetchUsableBatch = async (
+    parts: string[],
+    rawPage: number,
+    rawRows: number,
+    sortSpec: string,
+    maxOlLookups: number,
+    inBookCollection: boolean,
+  ): Promise<{ books: BookSummary[]; numFound: number; rawCount: number }> => {
+    const raw = await fetchRawPage(parts, rawPage, rawRows, sortSpec)
+    const usable = applyUsableRules(
+      await validateSummaries(toSummaries(raw.docs), maxOlLookups, inBookCollection),
+    )
+    // Duration verification deliberately not here: batch surplus sits in the
+    // session queue untouched, so only the page actually being returned is
+    // verified (see run()), instead of every fetched row.
+    return { books: usable, numFound: raw.numFound, rawCount: raw.docs.length }
+  }
+
+  // IA rejects runtime sorts ([UNSUPPORTED_SORT], probed live), so runtime
+  // sorts fetch one large popular pool and sort/slice it client-side.
+  // The pool is book collections only: rescuing opensource uploads here
+  // would cost an Open Library call per creatorless item in a 200-row pool.
+  const runtimeSort = sort === 'runtimeAsc' || sort === 'runtimeDesc'
+  if (runtimeSort) {
+    const fetchRows = Math.max(200, page * rows)
+    const pools = await Promise.all(
+      bookStreamDefs().map(async (def) => {
+        const raw = await fetchRawPage(withCommon(def.collections), 1, fetchRows, sortMap.popular)
+        // Lookup cap 0: no Open Library author rescue in runtime-sorted
+        // pools (unknown-author items still appear in normal browse).
+        const validated = await validateSummaries(toSummaries(raw.docs), 0, true)
+        return validated.map((b) => ({ ...b, collections: def.knownCollections }))
+      }),
+    )
+    const seenIds = new Set<string>()
+    const merged = pools.flat().filter((b) => {
+      if (seenIds.has(b.identifier)) return false
+      seenIds.add(b.identifier)
+      return true
+    })
+    const sortedPool = [...applyUsableRules(merged)].sort((a, b) => {
+      const ra = parseSearchRuntime(a.runtime)
+      const rb = parseSearchRuntime(b.runtime)
+      if (ra === 0 || rb === 0) return ra === rb ? b.downloads - a.downloads : ra === 0 ? 1 : -1
+      const diff = ra - rb
+      return (sort === 'runtimeAsc' ? diff : -diff) || b.downloads - a.downloads
+    })
+    // Verify durations lazily in sorted order, stopping once the requested
+    // pages are filled: unknown-runtime items sort last, and some pools
+    // (Gutenberg/poetry) have almost no index runtimes, so verifying the
+    // whole pool first blocked rendering for tens of seconds. The
+    // unexamined tail is counted in the total only as a hasMore estimate.
+    const kept: BookSummary[] = []
+    let examined = 0
+    for (let i = 0; i < sortedPool.length; i += 48) {
+      kept.push(...(await verifyDurations(sortedPool.slice(i, i + 48))))
+      examined = i + 48
+      if (kept.length >= page * rows) break
+    }
+    const total = kept.length + (sortedPool.length - Math.min(examined, sortedPool.length))
+    return {
+      total,
+      books: kept.slice((page - 1) * rows, page * rows),
+      hasMore: page * rows < total,
+    }
+  }
+
+  const sortSpec = sortMap[sort]
+  const streams: SearchStream[] = bookStreamDefs().map((def) => ({
+    parts: withCommon(def.collections),
+    rawRows: RAW_ROWS,
+    // No OL author rescue in curated book collections: measured ~0.5s of junk
+    // lookups per homepage load for creatorless fan uploads in the
+    // gutenberg/poetry partitions. Creatorless items are dropped by
+    // applyUsableRules instead; the text-search rescue stream below keeps
+    // its capped lookups for uploads like "Harry Potter 1-7".
+    olLookupCap: 0,
+    kind: 'book',
+    knownCollections: def.knownCollections,
+    nextRawPage: 1,
+    numFound: 0,
+    exhausted: false,
+  }))
+  if (hasQuery && (source === 'all' || source === 'archive')) {
+    streams.push({
+      parts: withCommon([
+        'collection:opensource_audio',
+        '-collection:librivoxaudio',
+        '-collection:gutenberg',
+        '-collection:audio_bookspoetry',
+      ]),
+      // Smaller batches + lookup cap: this pool is mostly junk by design
+      // (only OL-confirmed full books survive), so buy less of it per page.
+      rawRows: 24,
+      olLookupCap: 6,
+      kind: 'rescue',
+      knownCollections: [],
+      nextRawPage: 1,
+      numFound: 0,
+      exhausted: false,
+    })
+  }
+  const sig = JSON.stringify({ query: cleaned, genre, source, language, sort, rows })
+  let session = sessions.get(sig)
+  if (!session) {
+    session = { sig, queue: [], seen: new Set(), pages: new Map(), streams, chain: Promise.resolve() }
+    sessions.set(sig, session)
+    if (sessions.size > MAX_SESSIONS) {
+      const oldest = sessions.keys().next().value
+      if (oldest !== undefined && oldest !== sig) sessions.delete(oldest)
+    }
+  } else {
+    // Refresh recency so frequently used filter sets survive eviction.
+    sessions.delete(sig)
+    sessions.set(sig, session)
+  }
+  // Serialize calls per session: concurrent page requests (StrictMode
+  // remounts, fast scrolling) must not both drain the queue.
+  const run = async (): Promise<SearchResultPage> => {
+    const cached = session.pages.get(page)
+    if (cached) return cached
+    const byDownloads = (a: BookSummary, b: BookSummary) => b.downloads - a.downloads
+    const fetchStream = async (stream: SearchStream) => {
+      const batch = await fetchUsableBatch(
+        stream.parts,
+        stream.nextRawPage,
+        stream.rawRows,
+        sortSpec,
+        stream.olLookupCap,
+        stream.kind === 'book',
+      )
+      stream.numFound = batch.numFound
+      if (batch.rawCount < stream.rawRows || stream.nextRawPage * stream.rawRows >= batch.numFound) {
+        stream.exhausted = true
+      }
+      stream.nextRawPage += 1
+      for (const b of batch.books) {
+        if (session.seen.has(b.identifier)) continue
+        session.seen.add(b.identifier)
+        session.queue.push({ ...b, collections: stream.knownCollections })
+      }
+      session.queue.sort(byDownloads)
+    }
+    const bookStreams = session.streams.filter((s) => s.kind === 'book')
+    const rescueStream = session.streams.find((s) => s.kind === 'rescue')
+    // Per-call fetch budget, so one page never waits on batch after batch:
+    // book streams first (one parallel round buys a raw page from each),
+    // at most one rescue batch (slow, thin yield), then more book rounds
+    // only if still short.
+    let bookRounds = 0
+    let rescueFetched = false
+    const fetchBookRound = async () => {
+      await Promise.all(bookStreams.filter((s) => !s.exhausted).map(fetchStream))
+      bookRounds++
+    }
+    // Fill, then duration-verify just the page being returned; verified-out
+    // short items can shrink the page, so loop back to refill. The length
+    // guard terminates the loop when fetches stop adding (budget/exhaustion).
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const lengthBefore = session.queue.length
+      while (session.queue.length < rows) {
+        if (bookStreams.some((s) => !s.exhausted) && bookRounds < 2) {
+          await fetchBookRound()
+        } else if (
+          rescueStream &&
+          !rescueStream.exhausted &&
+          !rescueFetched &&
+          session.queue.length < Math.ceil(rows / 2)
+        ) {
+          await fetchStream(rescueStream)
+          rescueFetched = true
+        } else if (bookStreams.some((s) => !s.exhausted) && bookRounds < 3) {
+          await fetchBookRound()
+        } else {
+          break
+        }
+      }
+      const verifiedPrefix = await verifyDurations(session.queue.slice(0, rows))
+      session.queue = [...verifiedPrefix, ...session.queue.slice(rows)]
+      if (session.queue.length >= rows) break
+      if (session.queue.length === lengthBefore) break
+    }
+    const books = session.queue.splice(0, rows)
+    // Book pool exhausted and this page came back empty: the rescue tail is
+    // dry (sorted by downloads, later batches only get junkier). Report the
+    // end instead of letting the UI fetch empty page after empty page.
+    const dryPage =
+      books.length === 0 &&
+      session.queue.length === 0 &&
+      bookStreams.every((s) => s.exhausted)
+    const result: SearchResultPage = {
+      books,
+      total: session.streams.reduce((sum, s) => sum + s.numFound, 0),
+      hasMore:
+        !dryPage && (session.queue.length > 0 || session.streams.some((s) => !s.exhausted)),
+    }
+    session.pages.set(page, result)
+    return result
+  }
+  const pending = session.chain.then(run, run)
+  session.chain = pending.catch(() => undefined)
+  return pending
 }
 
 interface IaFile {

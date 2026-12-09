@@ -59,6 +59,29 @@ export async function deleteChapterAudio(identifier: string, chapterIndex: numbe
   await tx.objectStore(BLOB_STORE).delete(key)
   await tx.objectStore(INDEX_STORE).delete(key)
   await tx.done
+  // Downloads themselves live only in IndexedDB (their IA server-host URL is
+  // outside the service-worker cache patterns), but the streaming fallback
+  // (archive.org/download/<identifier>/...) can leave a Cache Storage copy —
+  // purge it too, so deleting truly frees the space.
+  if ('caches' in window) {
+    try {
+      const names = await caches.keys()
+      await Promise.all(
+        names.map(async (name) => {
+          const cache = await caches.open(name)
+          const requests = await cache.keys()
+          await Promise.all(
+            requests
+              .filter((request) => request.url.includes(`/${identifier}/`))
+              .map((request) => cache.delete(request)),
+          )
+        }),
+      )
+    } catch {
+      // Best-effort: the IndexedDB copy is already gone and any Cache Storage
+      // entry expires within 24h.
+    }
+  }
   window.dispatchEvent(new Event(OFFLINE_CHANGED_EVENT))
 }
 
@@ -79,8 +102,9 @@ export async function countOfflineChapters(identifier: string): Promise<number> 
 export async function fetchAudioBlob(
   url: string,
   onProgress?: (loadedBytes: number, totalBytes: number | null) => void,
+  signal?: AbortSignal,
 ): Promise<Blob> {
-  const response = await fetch(url)
+  const response = await fetch(url, { signal })
   if (!response.ok) throw new Error(`Download failed (${response.status})`)
   const totalBytes = Number(response.headers.get('content-length')) || null
   if (!response.body || !onProgress) return response.blob()

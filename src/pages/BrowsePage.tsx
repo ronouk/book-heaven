@@ -66,8 +66,9 @@ export default function BrowsePage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [retryNonce, setRetryNonce] = useState(0)
-  const [endReached, setEndReached] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
   const loadingMoreRef = useRef(false)
+  const genRef = useRef(0)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const loadMoreRef = useRef<() => void>(() => {})
 
@@ -88,15 +89,23 @@ export default function BrowsePage() {
   useEffect(() => {
     const controller = new AbortController()
     // New filter set = fresh list: start at the top (the previous page's
-    // scroll position would otherwise carry into these results).
-    setEndReached(false)
+    // scroll position would otherwise carry into these results), release any
+    // loadMore lock from the old filters, and bump the generation so a stale
+    // in-flight loadMore cannot append its page into these results.
+    genRef.current += 1
+    const gen = genRef.current
+    loadingMoreRef.current = false
+    setLoadingMore(false)
+    setHasMore(false)
     window.scrollTo(0, 0)
     setLoading(true)
     setError(null)
     searchBooks({ query, genre, source, language, sort, page: 1, rows: ROWS, signal: controller.signal })
       .then((result) => {
+        if (controller.signal.aborted || gen !== genRef.current) return
         setBooks(result.books)
         setTotal(result.total)
+        setHasMore(result.hasMore)
         setPage(1)
       })
       .catch((err: unknown) => {
@@ -113,30 +122,35 @@ export default function BrowsePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtersKey])
 
-  // `total` is IA's unfiltered count, so filtered pages can run dry first:
-  // an empty fetched page means the list is truly exhausted, whatever total says.
-  const hasMore = !endReached && books.length < total
-
+  // `hasMore` comes from the search session (queue + stream exhaustion),
+  // not from `books.length < total`: total is IA's unfiltered count, so
+  // comparing against it kept fetching empty pages after the filtered
+  // results had run dry.
   const loadMore = useCallback(() => {
     // Ref lock, not just state: concurrent scroll triggers fire before state
     // updates land, and would otherwise fetch + append the same page twice.
     if (loading || loadingMoreRef.current || !hasMore) return
+    const gen = genRef.current
     loadingMoreRef.current = true
     const nextPage = page + 1
     setLoadingMore(true)
     searchBooks({ query, genre, source, language, sort, page: nextPage, rows: ROWS })
       .then((result) => {
+        if (gen !== genRef.current) return
         setBooks((prev) => {
           const seen = new Set(prev.map((b) => b.identifier))
           return [...prev, ...result.books.filter((b) => !seen.has(b.identifier))]
         })
         setTotal(result.total)
+        setHasMore(result.hasMore)
         setPage(nextPage)
         setError(null)
-        if (result.books.length === 0) setEndReached(true)
       })
-      .catch(() => setError('Could not load more books. Use Load more to retry.'))
+      .catch(() => {
+        if (gen === genRef.current) setError('Could not load more books. Use Load more to retry.')
+      })
       .finally(() => {
+        if (gen !== genRef.current) return
         loadingMoreRef.current = false
         setLoadingMore(false)
       })
@@ -149,7 +163,7 @@ export default function BrowsePage() {
   // Plain proximity check, no auto-scrolling: whenever the end of the list
   // approaches the viewport we fetch exactly one more page (the ref lock in
   // loadMore makes concurrent triggers harmless), and fetching stops for
-  // good once a page comes back empty (endReached).
+  // good once the search session reports no more results (hasMore false).
   const sentinelNearViewport = useCallback(() => {
     const sentinel = sentinelRef.current
     return !!sentinel && sentinel.getBoundingClientRect().top <= window.innerHeight + 600
@@ -163,9 +177,12 @@ export default function BrowsePage() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [sentinelNearViewport])
 
-  // After the first load and after each append, keep filling while the
-  // sentinel is still near the viewport (short pages, jump-to-bottom).
+  // Fill only an initially short page (content not yet ~1.5 viewports tall).
+  // On a tall list, loading is driven by scroll events above, so parking at
+  // the bottom does not chain page after page with the scrollbar pinned
+  // there; scrolling up leaves the loaded pages in place.
   useEffect(() => {
+    if (document.documentElement.scrollHeight > window.innerHeight * 1.5) return
     if (sentinelNearViewport()) loadMoreRef.current()
   }, [books.length, loading, loadingMore, sentinelNearViewport])
 
@@ -180,7 +197,10 @@ export default function BrowsePage() {
       </h1>
       {!loading && !error && (
         <p className="tabular mt-1 text-sm text-secondary">
-          {formatCount(total)} {total === 1 ? 'audiobook' : 'audiobooks'}
+          {/* Once exhausted, the loaded count is the real one: IA's total counts
+              every unfiltered hit, most of which never pass our book rules. */}
+          {formatCount(hasMore || loadingMore ? total : books.length)}{' '}
+          {(hasMore || loadingMore ? total : books.length) === 1 ? 'audiobook' : 'audiobooks'}
           {genre ? ` in ${genre}` : ''}
         </p>
       )}
@@ -277,6 +297,10 @@ export default function BrowsePage() {
                   {loadingMore ? 'Loading…' : 'Load more'}
                 </button>
               </div>
+            )}
+
+            {!hasMore && !loadingMore && (
+              <p className="mt-8 text-center text-sm font-medium text-muted">No more audiobooks to show.</p>
             )}
           </>
         )}

@@ -9,8 +9,8 @@
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #94a3b8;
-  --accent-primary: #4f46e5;
-  --accent-hover: #4338ca;
+  --accent-primary: #22c55e;
+  --accent-hover: #16a34a;
   --accent-streak: #f59e0b;
   --accent-success: #10b981;
   --border-subtle: #e2e8f0;
@@ -25,8 +25,8 @@
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
-  --accent-primary: #6366f1;
-  --accent-hover: #818cf8;
+  --accent-primary: #22c55e;
+  --accent-hover: #4ade80;
   --accent-streak: #fbbf24;
   --accent-success: #34d399;
   --border-subtle: #1e293b;
@@ -55,6 +55,20 @@ body {
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Tailwind v4 preflight gives buttons cursor: default; interactive
+   controls should show a pointer instead. Disabled ones keep the default. */
+button,
+select,
+summary,
+[role='button'] {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled {
+  cursor: default;
 }
 
 .glass {
@@ -87,11 +101,146 @@ body {
   animation-delay: 0.36s;
 }
 
+/* Travelling glow around the download button while a download runs: a short
+   conic-gradient comet whose start angle rotates around the button's edge. */
+@property --glow-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes glow-rotate {
+  to {
+    --glow-angle: 360deg;
+  }
+}
+
+.download-glow::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  padding: 3px;
+  background: conic-gradient(
+    from var(--glow-angle),
+    transparent 0deg,
+    var(--accent-primary) 45deg,
+    var(--accent-streak) 85deg,
+    transparent 130deg
+  );
+  filter: drop-shadow(0 0 5px var(--accent-primary));
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: glow-rotate 1.8s linear infinite;
+  pointer-events: none;
+}
+
+/* Hover glow for menu items and the theme toggle: a conic-gradient ring
+   (same comet as the download button) that fades in and starts turning only
+   on hover/focus. Theme icon additionally flips in on each toggle. */
+.menu-glow,
+.theme-toggle {
+  position: relative;
+  isolation: isolate;
+}
+
+.menu-glow::before,
+.theme-toggle::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--glow-angle),
+    transparent 0deg,
+    var(--accent-primary) 60deg,
+    var(--accent-streak) 110deg,
+    transparent 160deg,
+    transparent 200deg,
+    var(--accent-primary) 250deg,
+    transparent 300deg
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: glow-rotate 3s linear infinite;
+  animation-play-state: paused;
+  pointer-events: none;
+}
+
+/* Bottom-nav tabs fill their whole cell, so their ring sits inside it. */
+.menu-glow-inset::before {
+  inset: 5px;
+}
+
+.menu-glow:hover::before,
+.menu-glow:focus-visible::before,
+.theme-toggle:hover::before,
+.theme-toggle:focus-visible::before {
+  opacity: 1;
+  animation-play-state: running;
+  filter: drop-shadow(0 0 4px var(--accent-primary));
+}
+
+@keyframes theme-icon-in {
+  0% {
+    transform: rotate(-120deg) scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: rotate(12deg) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.theme-icon-in {
+  display: flex;
+  animation: theme-icon-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .download-glow::before {
+    animation: none;
+  }
+
+  .menu-glow::before,
+  .theme-toggle::before {
+    animation: none;
+  }
+
+  .menu-glow:hover::before,
+  .menu-glow:focus-visible::before,
+  .theme-toggle:hover::before,
+  .theme-toggle:focus-visible::before {
+    opacity: 0.85;
+  }
+
+  .theme-icon-in {
+    animation: none;
   }
 }

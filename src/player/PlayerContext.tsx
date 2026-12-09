@@ -24,7 +24,13 @@ export interface DownloadState {
   label: string
   current: number
   total: number
+  /** Overall progress 0-100 (for a single chapter this equals chapterPercent). */
   percent: number
+  /** Progress of the chapter currently transferring, 0-100. */
+  chapterPercent: number
+  identifier: string
+  kind: 'all' | 'chapter'
+  chapterIndex?: number
 }
 
 interface PlayerContextValue {
@@ -57,6 +63,8 @@ interface PlayerContextValue {
   setExpanded: (expanded: boolean) => void
   downloadChapter: (forBook: BookDetail, chapterIndex: number) => Promise<void>
   downloadAll: (forBook: BookDetail) => Promise<void>
+  cancelChapterDownload: (identifier: string, chapterIndex: number) => void
+  cancelAllDownloads: (identifier: string) => void
   deleteChapterDownload: (identifier: string, chapterIndex: number) => Promise<void>
 }
 
@@ -110,6 +118,8 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
   const sessionSecondsRef = useRef(0)
   const lastTimeRef = useRef<number | null>(null)
   const lastUiRef = useRef(0)
+  // Live download controllers, keyed `${identifier}:all` or `${identifier}:${chapterIndex}`.
+  const downloadAbortRef = useRef(new Map<string, AbortController>())
 
   const flushProgress = useCallback(() => {
     const currentBook = bookRef.current
@@ -392,48 +402,112 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
     const chapter = forBook.chapters[index]
     if (!chapter) return
     if (await hasChapterAudio(forBook.identifier, index)) return
+    const controller = new AbortController()
+    const key = `${forBook.identifier}:${index}`
+    downloadAbortRef.current.set(key, controller)
     setDownloadError(null)
-    setDownloadState({ label: `Downloading chapter ${index + 1}…`, current: index + 1, total: forBook.chapters.length, percent: 0 })
+    setDownloadState({
+      label: `Downloading chapter ${index + 1}…`,
+      current: index + 1,
+      total: forBook.chapters.length,
+      percent: 0,
+      chapterPercent: 0,
+      identifier: forBook.identifier,
+      kind: 'chapter',
+      chapterIndex: index,
+    })
     try {
-      const blob = await fetchAudioBlob(chapter.url, (loaded, total) => {
-        setDownloadState({
-          label: `Downloading chapter ${index + 1}…`,
-          current: index + 1,
-          total: forBook.chapters.length,
-          percent: total ? Math.round((loaded / total) * 100) : 0,
-        })
-      })
+      const blob = await fetchAudioBlob(
+        chapter.url,
+        (loaded, total) => {
+          const chapterPercent = total ? Math.min(100, Math.round((loaded / total) * 100)) : 0
+          setDownloadState({
+            label: `Downloading chapter ${index + 1}…`,
+            current: index + 1,
+            total: forBook.chapters.length,
+            percent: chapterPercent,
+            chapterPercent,
+            identifier: forBook.identifier,
+            kind: 'chapter',
+            chapterIndex: index,
+          })
+        },
+        controller.signal,
+      )
+      if (controller.signal.aborted) return
       await saveChapterAudio(forBook.identifier, index, blob)
-    } catch {
-      setDownloadError('Download failed. Check your connection and try again.')
+    } catch (err) {
+      // A user-cancelled download is not a failure — no error banner.
+      if (!controller.signal.aborted && (err as Error).name !== 'AbortError') {
+        setDownloadError('Download failed. Check your connection and try again.')
+      }
     } finally {
+      if (downloadAbortRef.current.get(key) === controller) downloadAbortRef.current.delete(key)
       setDownloadState(null)
     }
   }, [])
 
   const downloadAll = useCallback(async (forBook: BookDetail) => {
+    const controller = new AbortController()
+    const key = `${forBook.identifier}:all`
+    downloadAbortRef.current.set(key, controller)
     setDownloadError(null)
     const total = forBook.chapters.length
-    for (let i = 0; i < total; i += 1) {
-      if (await hasChapterAudio(forBook.identifier, i)) continue
-      const chapter = forBook.chapters[i]
-      try {
-        const blob = await fetchAudioBlob(chapter.url, (loadedBytes, totalBytes) => {
-          const chapterPercent = totalBytes ? loadedBytes / totalBytes : 0
-          setDownloadState({
-            label: `Downloading chapter ${i + 1} of ${total}…`,
-            current: i + 1,
-            total,
-            percent: Math.round(((i + chapterPercent) / total) * 100),
-          })
+    try {
+      for (let i = 0; i < total; i += 1) {
+        if (controller.signal.aborted) break
+        if (await hasChapterAudio(forBook.identifier, i)) continue
+        const chapter = forBook.chapters[i]
+        // Publish the cancel/progress state before the first byte arrives, so
+        // the fill indicators appear immediately rather than on first chunk.
+        setDownloadState({
+          label: `Downloading chapter ${i + 1} of ${total}…`,
+          current: i + 1,
+          total,
+          percent: Math.round((i / total) * 100),
+          chapterPercent: 0,
+          identifier: forBook.identifier,
+          kind: 'all',
+          chapterIndex: i,
         })
-        await saveChapterAudio(forBook.identifier, i, blob)
-      } catch {
-        setDownloadError('Download failed. Check your connection and try again.')
-        break
+        try {
+          const blob = await fetchAudioBlob(
+            chapter.url,
+            (loadedBytes, totalBytes) => {
+              const chapterFraction = totalBytes ? Math.min(1, loadedBytes / totalBytes) : 0
+              setDownloadState({
+                label: `Downloading chapter ${i + 1} of ${total}…`,
+                current: i + 1,
+                total,
+                percent: Math.round(((i + chapterFraction) / total) * 100),
+                chapterPercent: Math.round(chapterFraction * 100),
+                identifier: forBook.identifier,
+                kind: 'all',
+                chapterIndex: i,
+              })
+            },
+            controller.signal,
+          )
+          if (controller.signal.aborted) break
+          await saveChapterAudio(forBook.identifier, i, blob)
+        } catch (err) {
+          if (controller.signal.aborted || (err as Error).name === 'AbortError') break
+          setDownloadError('Download failed. Check your connection and try again.')
+          break
+        }
       }
+    } finally {
+      if (downloadAbortRef.current.get(key) === controller) downloadAbortRef.current.delete(key)
+      setDownloadState(null)
     }
-    setDownloadState(null)
+  }, [])
+
+  const cancelChapterDownload = useCallback((identifier: string, chapterIndex: number) => {
+    downloadAbortRef.current.get(`${identifier}:${chapterIndex}`)?.abort()
+  }, [])
+
+  const cancelAllDownloads = useCallback((identifier: string) => {
+    downloadAbortRef.current.get(`${identifier}:all`)?.abort()
   }, [])
 
   const deleteChapterDownload = useCallback(async (identifier: string, index: number) => {
@@ -632,6 +706,8 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
     setExpanded,
     downloadChapter,
     downloadAll,
+    cancelChapterDownload,
+    cancelAllDownloads,
     deleteChapterDownload,
   }
 

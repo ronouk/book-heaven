@@ -1,6 +1,7 @@
 import { BarChart3, BookAudio, Compass, Home } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '../lib/cn'
+import { prefetchBrowse, prefetchRoute, type PrefetchRoute } from '../lib/prefetch'
 
 const TABS = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -8,6 +9,21 @@ const TABS = [
   { to: '/library', label: 'Library', icon: BookAudio, end: false },
   { to: '/stats', label: 'Stats', icon: BarChart3, end: false },
 ]
+
+// Same intent warming as the desktop header nav (focus fires just before a
+// tap navigates, which still dedupes against the router's own lazy load).
+const ROUTE_BY_PATH: Record<string, PrefetchRoute> = {
+  '/browse': 'browse',
+  '/library': 'library',
+  '/stats': 'stats',
+}
+
+function warmTab(to: string): void {
+  const route = ROUTE_BY_PATH[to]
+  if (!route) return
+  prefetchRoute(route)
+  if (route === 'browse') prefetchBrowse()
+}
 
 export default function BottomNav() {
   return (
@@ -21,9 +37,11 @@ export default function BottomNav() {
             key={to}
             to={to}
             end={end}
+            onMouseEnter={() => warmTab(to)}
+            onFocus={() => warmTab(to)}
             className={({ isActive }) =>
               cn(
-                'flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition',
+                'menu-glow menu-glow-inset flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition',
                 isActive ? 'text-accent' : 'text-muted hover:text-primary',
               )
             }

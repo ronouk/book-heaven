@@ -5,6 +5,8 @@ import { usePwaInstall } from '../hooks/usePwaInstall'
 import { useTheme } from '../hooks/useTheme'
 import { logout, startGoogleSignIn, useAuth } from '../lib/auth'
 import { cn } from '../lib/cn'
+import { prefetchBrowse, prefetchRoute, type PrefetchRoute } from '../lib/prefetch'
+import ConfirmDialog from './ConfirmDialog'
 import Logo from './Logo'
 import SearchBar from './SearchBar'
 
@@ -15,6 +17,21 @@ const DESKTOP_LINKS = [
   { to: '/stats', label: 'Stats', end: false },
 ]
 
+// Hover/focus intent warms the target route (and Browse's default search),
+// so the click lands on an already-loaded page.
+const ROUTE_BY_PATH: Record<string, PrefetchRoute> = {
+  '/browse': 'browse',
+  '/library': 'library',
+  '/stats': 'stats',
+}
+
+function warmNavLink(to: string): void {
+  const route = ROUTE_BY_PATH[to]
+  if (!route) return
+  prefetchRoute(route)
+  if (route === 'browse') prefetchBrowse()
+}
+
 export default function Header() {
   const { theme, toggleTheme } = useTheme()
   const { canInstall, promptInstall } = usePwaInstall()
@@ -22,6 +39,7 @@ export default function Header() {
   const { user, firebaseConfigured, loading: authLoading } = useAuth()
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [signInNotice, setSignInNotice] = useState<string | null>(null)
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
 
   const handleSignIn = () => {
     if (authLoading) return
@@ -36,7 +54,7 @@ export default function Header() {
 
   const handleLogout = () => {
     setUserMenuOpen(false)
-    void logout()
+    setConfirmSignOut(true)
   }
 
   const iconButton =
@@ -58,9 +76,11 @@ export default function Header() {
               key={link.to}
               to={link.to}
               end={link.end}
+              onMouseEnter={() => warmNavLink(link.to)}
+              onFocus={() => warmNavLink(link.to)}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-11 items-center rounded-full px-3 text-sm font-medium transition',
+                  'menu-glow flex min-h-11 items-center rounded-full px-3 text-sm font-medium transition',
                   isActive ? 'text-accent' : 'text-secondary hover:bg-elevated hover:text-primary',
                 )
               }
@@ -85,7 +105,7 @@ export default function Header() {
             <button
               type="button"
               onClick={promptInstall}
-              className="flex h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-accent transition hover:bg-elevated max-sm:px-2"
+              className="menu-glow flex h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-accent transition hover:bg-elevated max-sm:px-2"
             >
               <Download className="h-5 w-5" />
               <span className="hidden sm:inline">Install app</span>
@@ -96,9 +116,17 @@ export default function Header() {
             type="button"
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className={iconButton}
+            aria-pressed={theme === 'dark'}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className={cn(iconButton, 'theme-toggle border border-subtle bg-elevated hover:border-accent')}
           >
-            {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            <span key={theme} className="theme-icon-in">
+              {theme === 'dark' ? (
+                <Sun className="h-5 w-5 text-streak" />
+              ) : (
+                <Moon className="h-5 w-5 text-accent" />
+              )}
+            </span>
           </button>
 
           {user ? (
@@ -114,10 +142,12 @@ export default function Header() {
                 aria-haspopup="menu"
                 aria-expanded={userMenuOpen}
                 aria-label={`Account menu for ${user.name ?? user.email ?? 'your account'}`}
-                className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-subtle bg-elevated transition hover:border-accent"
+                className="menu-glow flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-subtle bg-elevated transition hover:border-accent"
               >
                 {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+                  <span className="absolute inset-0 overflow-hidden rounded-full">
+                    <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+                  </span>
                 ) : (
                   <span className="text-sm font-bold text-accent">
                     {(user.name ?? user.email ?? '?').trim().charAt(0).toUpperCase()}
@@ -137,14 +167,14 @@ export default function Header() {
                   <Link
                     to="/stats"
                     onClick={() => setUserMenuOpen(false)}
-                    className="mt-3 flex min-h-11 items-center rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                    className="menu-glow mt-3 flex min-h-11 items-center rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
                   >
                     My statistics
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-full px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                    className="menu-glow mt-2 flex min-h-11 w-full items-center gap-2 rounded-full px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
                   >
                     <LogOut className="h-4 w-4" /> Sign out
                   </button>
@@ -157,7 +187,7 @@ export default function Header() {
               onClick={handleSignIn}
               title="Sign in with Google"
               aria-label="Sign in with Google"
-              className={cn(iconButton, 'border border-subtle bg-elevated')}
+              className={cn(iconButton, 'menu-glow border border-subtle bg-elevated')}
             >
               <UserRound className="h-5 w-5" />
             </button>
@@ -176,6 +206,18 @@ export default function Header() {
           <SearchBar autoFocus onSubmitted={() => setMobileSearchOpen(false)} />
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmSignOut}
+        title="Sign out?"
+        message="You'll be signed out on this device. Your bookshelf and listening history stay saved in your account."
+        confirmLabel="Sign out"
+        onConfirm={() => {
+          setConfirmSignOut(false)
+          void logout()
+        }}
+        onClose={() => setConfirmSignOut(false)}
+      />
     </header>
   )
 }
