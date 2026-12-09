@@ -75,18 +75,25 @@ if [ "${NODE_MAJOR}" != "22" ]; then
   mkdir -p /usr/local/lib/nodejs
   tar -xzf "${TMP_TAR}" -C /usr/local/lib/nodejs --strip-components=1
   rm -f "${TMP_TAR}"
-  ln -sf /usr/local/lib/nodejs/bin/node /usr/local/bin/node
-  ln -sf /usr/local/lib/nodejs/bin/npm /usr/local/bin/npm
-  ln -sf /usr/local/lib/nodejs/bin/npx /usr/local/bin/npx
-  ln -sf /usr/local/lib/nodejs/bin/corepack /usr/local/bin/corepack
+  # Links go to /usr/bin, not /usr/local/bin: RHEL-family sudo secure_path
+  # excludes /usr/local/bin, so `sudo bash deploy.sh` would not find node.
+  ln -sf /usr/local/lib/nodejs/bin/node /usr/bin/node
+  ln -sf /usr/local/lib/nodejs/bin/npm /usr/bin/npm
+  ln -sf /usr/local/lib/nodejs/bin/npx /usr/bin/npx
+  ln -sf /usr/local/lib/nodejs/bin/corepack /usr/bin/corepack
   hash -r
+fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "ERROR: Node.js is installed but not on PATH (PATH=${PATH})" >&2
+  exit 1
 fi
 node -v
 
 echo "== PM2 =="
 command -v pm2 >/dev/null 2>&1 || npm install -g pm2
-# The app user runs PM2 by name; make the global binary reachable via /usr/local/bin.
-ln -sf "$(npm prefix -g)/bin/pm2" /usr/local/bin/pm2
+# The app user runs PM2 by name; link it into /usr/bin for the same
+# secure_path reason as Node above.
+ln -sf "$(npm prefix -g)/bin/pm2" /usr/bin/pm2
 
 echo "== App user and directories =="
 id "${APP_USER}" >/dev/null 2>&1 || useradd -m -s /bin/bash "${APP_USER}"
