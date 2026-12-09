@@ -21,7 +21,7 @@ function SkipButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
+      className="relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
     >
       <Icon className="h-6 w-6" />
       <span className="tabular absolute inset-0 flex items-center justify-center text-[8px] leading-none font-bold">
@@ -52,7 +52,7 @@ export default function MiniPlayer() {
             <img
               src={coverUrl(book.identifier)}
               alt=""
-              className="h-11 w-11 bg-elevated object-cover"
+              className="h-10 w-10 sm:h-11 sm:w-11 bg-elevated object-cover"
               loading="lazy"
             />
           </button>
@@ -60,7 +60,7 @@ export default function MiniPlayer() {
           <button
             type="button"
             onClick={() => player.setExpanded(true)}
-            className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
+            className="flex min-h-10 sm:min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
           >
             <span className="truncate text-sm font-semibold text-primary">{book.title}</span>
             <span className="truncate text-xs text-muted">
@@ -73,7 +73,7 @@ export default function MiniPlayer() {
             type="button"
             onClick={player.previous}
             aria-label="Previous chapter"
-            className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary sm:flex"
+            className="hidden h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary sm:flex"
           >
             <SkipBack className="h-5 w-5" />
           </button>
@@ -84,7 +84,7 @@ export default function MiniPlayer() {
             type="button"
             onClick={player.toggle}
             aria-label={player.isPlaying ? 'Pause' : 'Play'}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow transition hover:bg-accent-hover"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow transition hover:bg-accent-hover sm:h-12 sm:w-12"
           >
             {player.buffering && player.isPlaying ? (
               <Loader2 className="h-6 w-6 animate-spin" />
@@ -101,7 +101,7 @@ export default function MiniPlayer() {
             type="button"
             onClick={player.next}
             aria-label="Next chapter"
-            className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary sm:flex"
+            className="hidden h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary sm:flex"
           >
             <SkipForward className="h-5 w-5" />
           </button>
@@ -111,7 +111,7 @@ export default function MiniPlayer() {
             onClick={() => player.stop()}
             aria-label="Stop playback and close player"
             title="Stop and close player"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
+            className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
           >
             <X className="h-5 w-5" />
           </button>
@@ -120,7 +120,7 @@ export default function MiniPlayer() {
             type="button"
             onClick={() => player.setExpanded(true)}
             aria-label="Expand player"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
+            className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
           >
             <ChevronUp className="h-6 w-6" />
           </button>

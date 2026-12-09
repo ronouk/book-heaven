@@ -85,7 +85,7 @@ export default function LibraryPage() {
   return (
     <>
       <section className="pt-4 md:pt-8">
-        <h1 className="font-serif text-3xl font-bold md:text-4xl">My Library</h1>
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold md:text-4xl">My Library</h1>
         <p className="mt-2 text-sm text-secondary">
           Your shelves are saved on this device, and sync to your account when you're signed in.
         </p>
@@ -107,7 +107,7 @@ export default function LibraryPage() {
               aria-selected={tab === status}
               onClick={() => setTab(status)}
               className={cn(
-                'tabular flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition',
+                'tabular flex min-h-10 sm:min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition',
                 tab === status
                   ? 'border-accent bg-accent text-white'
                   : 'border-subtle bg-surface text-secondary hover:text-primary',
@@ -166,7 +166,7 @@ export default function LibraryPage() {
           {!query.trim() && (
             <Link
               to="/browse"
-              className="flex min-h-12 items-center rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="flex min-h-10 sm:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Browse Catalog
             </Link>
@@ -237,14 +237,14 @@ export default function LibraryPage() {
                         <button
                           type="button"
                           onClick={() => play(book.identifier)}
-                          className="flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
+                          className="flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
                         >
                           <Play className="h-4 w-4 fill-current" /> Resume
                         </button>
                         <button
                           type="button"
                           onClick={() => updateShelf(book, 'FINISHED_READING')}
-                          className="flex min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                          className="flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
                         >
                           <Check className="h-4 w-4" /> Mark finished
                         </button>
@@ -257,7 +257,7 @@ export default function LibraryPage() {
                           updateShelf(book, 'CURRENTLY_READING')
                           play(book.identifier)
                         }}
-                        className="flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
+                        className="flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
                       >
                         <Play className="h-4 w-4 fill-current" /> Start reading
                       </button>
@@ -266,7 +266,7 @@ export default function LibraryPage() {
                       <button
                         type="button"
                         onClick={() => play(book.identifier)}
-                        className="flex min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                        className="flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
                       >
                         <RotateCcw className="h-4 w-4" /> Listen again
                       </button>
@@ -276,7 +276,7 @@ export default function LibraryPage() {
                       onClick={() => updateShelf(book, null)}
                       aria-label={`Remove ${book.title} from library`}
                       title="Remove from library"
-                      className="ml-auto flex h-11 w-11 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak"
+                      className="ml-auto flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak"
                     >
                       <Trash2 className="h-5 w-5" />
                     </button>

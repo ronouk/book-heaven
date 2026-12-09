@@ -33,12 +33,12 @@ function Section({
   return (
     <section className="mt-10">
       <div className="mb-4 flex items-end justify-between gap-4">
-        <h2 className="font-serif text-2xl font-bold">{title}</h2>
+        <h2 className="font-serif text-xl sm:text-2xl font-bold">{title}</h2>
         <Link
           to={viewAllTo}
           onMouseEnter={onViewAllIntent}
           onFocus={onViewAllIntent}
-          className="flex min-h-11 items-center gap-1 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
+          className="flex min-h-10 sm:min-h-11 items-center gap-1 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
         >
           View all <ArrowRight className="h-4 w-4" />
         </Link>
@@ -107,7 +107,7 @@ function BookGrid({
             setError(null)
             setRetryNonce((n) => n + 1)
           }}
-          className="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
+          className="min-h-10 sm:min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
         >
           Try again
         </button>
@@ -144,7 +144,7 @@ function BookGrid({
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className="min-h-11 rounded-full border border-subtle bg-surface px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="min-h-10 sm:min-h-11 rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             {expanded ? 'Show less' : 'Show more'}
           </button>
@@ -178,7 +178,7 @@ export default function HomePage() {
   return (
     <>
       <section className="pt-4 pb-2 md:pt-10">
-        <h1 className="max-w-2xl font-serif text-4xl leading-tight font-bold md:text-5xl">
+        <h1 className="max-w-2xl font-serif text-3xl sm:text-4xl leading-tight font-bold md:text-5xl">
           Free classics, on your shelf and in your ears.
         </h1>
         <p className="mt-4 max-w-xl text-base text-secondary">
@@ -191,7 +191,7 @@ export default function HomePage() {
               to="/library"
               onMouseEnter={() => prefetchRoute('library')}
               onFocus={() => prefetchRoute('library')}
-              className="flex min-h-12 items-center rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="flex min-h-10 sm:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Go to My Library
             </Link>
@@ -200,7 +200,7 @@ export default function HomePage() {
               type="button"
               onClick={handleGoogle}
               title="Sign in with Google"
-              className="min-h-12 rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="min-h-10 sm:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Sign in with Google
             </button>
@@ -209,7 +209,7 @@ export default function HomePage() {
             to="/browse"
             onMouseEnter={() => prefetchBrowse()}
             onFocus={() => prefetchBrowse()}
-            className="flex min-h-12 items-center rounded-full border border-subtle bg-surface px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="flex min-h-10 sm:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             Browse Catalog
           </Link>
@@ -229,7 +229,7 @@ export default function HomePage() {
             to="/browse"
             onMouseEnter={() => prefetchBrowse()}
             onFocus={() => prefetchBrowse()}
-            className="flex min-h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white"
+            className="flex min-h-10 sm:min-h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white"
           >
             All
           </Link>
@@ -240,7 +240,7 @@ export default function HomePage() {
               onMouseEnter={() => prefetchBrowse({ genre })}
               onFocus={() => prefetchBrowse({ genre })}
               className={cn(
-                'flex min-h-11 shrink-0 items-center rounded-full border border-subtle bg-surface px-4 text-sm font-medium',
+                'flex min-h-10 sm:min-h-11 shrink-0 items-center rounded-full border border-subtle bg-surface px-4 text-sm font-medium',
                 'text-secondary transition hover:border-accent hover:text-accent',
               )}
             >

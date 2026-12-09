@@ -60,7 +60,7 @@ export default function SearchBar({
         }}
         placeholder="Search free audiobooks…"
         aria-label="Search free audiobooks"
-        className="h-11 w-full rounded-full border border-subtle bg-elevated pr-10 pl-10 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-full border border-subtle bg-elevated pr-10 pl-10 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none sm:h-11 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button

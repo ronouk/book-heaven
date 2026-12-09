@@ -37,7 +37,7 @@ export default function BookCard({ book }: { book: BookSummary }) {
           onClick={() => void player.playIdentifier(book.identifier).catch(() => {})}
           aria-label={`Play ${book.title}`}
           title={`Play ${book.title}`}
-          className="absolute right-2 bottom-2 flex h-11 w-11 items-center justify-center rounded-full bg-accent text-white shadow-lg transition hover:bg-accent-hover focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          className="absolute right-2 bottom-2 flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-accent text-white shadow-lg transition hover:bg-accent-hover focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
         >
           <Play className="ml-0.5 h-5 w-5 fill-current" />
         </button>

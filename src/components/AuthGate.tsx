@@ -110,7 +110,7 @@ function SignInDialog({
             autoFocus={firebaseConfigured}
             disabled={signingIn || authLoading || !firebaseConfigured}
             onClick={handleSignIn}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-default disabled:opacity-60"
+            className="flex min-h-10 sm:min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent px-4 sm:px-5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-default disabled:opacity-60"
           >
             <UserRound className="h-5 w-5" />
             {signingIn ? 'Signing in…' : 'Sign in with Google'}
@@ -119,7 +119,7 @@ function SignInDialog({
             type="button"
             autoFocus={!firebaseConfigured}
             onClick={onClose}
-            className="flex min-h-12 w-full items-center justify-center rounded-full border border-subtle bg-surface px-5 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="flex min-h-10 sm:min-h-12 w-full items-center justify-center rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             Maybe later
           </button>
@@ -151,7 +151,7 @@ export default function AuthGate({ kind, children }: { kind: GateKind; children:
     return (
       <>
         <section className="mx-auto flex max-w-xl flex-col items-start gap-3 py-16">
-          <h1 className="font-serif text-3xl font-bold">{copy.heading}</h1>
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold">{copy.heading}</h1>
           <p className="text-secondary">{copy.placeholder}</p>
         </section>
         <SignInDialog kind={kind} open onClose={() => navigate('/', { replace: true })} />

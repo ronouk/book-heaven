@@ -36,7 +36,7 @@ function ChapterOfflineButton({ book, chapter }: { book: BookDetail; chapter: Ch
           onClick={() => setConfirmOpen(true)}
           aria-label={`Remove ${chapter.title} offline copy`}
           title="Saved offline — tap to delete"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-success transition hover:bg-elevated"
+          className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-success transition hover:bg-elevated"
         >
           <Trash2 className="h-5 w-5" />
         </button>
@@ -67,9 +67,9 @@ function ChapterOfflineButton({ book, chapter }: { book: BookDetail; chapter: Ch
         }
         aria-label={`Cancel download of ${chapter.title} (${chapterPercent}%)`}
         title={`Downloading ${chapterPercent}% — tap to cancel`}
-        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition hover:bg-elevated"
+        className="relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full transition hover:bg-elevated"
       >
-        <svg viewBox="0 0 44 44" className="absolute inset-0 h-11 w-11 -rotate-90" aria-hidden="true">
+        <svg viewBox="0 0 44 44" className="absolute inset-0 h-10 w-10 sm:h-11 sm:w-11 -rotate-90" aria-hidden="true">
           <circle cx="22" cy="22" r={CHAPTER_RING_RADIUS} fill="none" strokeWidth="3" className="stroke-elevated" />
           <circle
             cx="22"
@@ -95,7 +95,7 @@ function ChapterOfflineButton({ book, chapter }: { book: BookDetail; chapter: Ch
       onClick={() => void player.downloadChapter(book, chapter.index)}
       aria-label={`Download ${chapter.title} offline`}
       title="Download this chapter offline"
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-primary disabled:opacity-50"
+      className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-primary disabled:opacity-50"
     >
       <Download className="h-5 w-5" />
     </button>
@@ -174,11 +174,11 @@ export default function BookDetailPage() {
   if (error === 'not-found') {
     return (
       <section className="mx-auto flex max-w-xl flex-col items-start gap-3 py-16">
-        <h1 className="font-serif text-3xl font-bold">Book not found</h1>
+        <h1 className="font-serif text-xl sm:text-2xl sm:text-3xl font-bold">Book not found</h1>
         <p className="text-secondary">This title is no longer available in the catalog.</p>
         <Link
           to="/browse"
-          className="flex min-h-12 items-center rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+          className="flex min-h-10 sm:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
         >
           Browse Catalog
         </Link>
@@ -190,12 +190,12 @@ export default function BookDetailPage() {
     if (error) {
       return (
         <section className="mx-auto flex max-w-xl flex-col items-start gap-3 py-16" role="alert">
-          <h1 className="font-serif text-3xl font-bold">Could not load this book</h1>
+          <h1 className="font-serif text-xl sm:text-2xl sm:text-3xl font-bold">Could not load this book</h1>
           <p className="text-secondary">Check your connection and try again.</p>
           <button
             type="button"
             onClick={() => setRetryNonce((n) => n + 1)}
-            className="min-h-12 rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            className="min-h-10 sm:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
           >
             Try again
           </button>
@@ -260,7 +260,7 @@ export default function BookDetailPage() {
         </div>
 
         <div className="min-w-0 flex-1">
-          <h1 className="font-serif text-3xl leading-tight font-bold md:text-4xl">{book.title}</h1>
+          <h1 className="font-serif text-xl sm:text-2xl sm:text-3xl leading-tight font-bold md:text-4xl">{book.title}</h1>
           <p className="mt-2 text-sm text-secondary">
             by{' '}
             <Link to={`/browse?q=${encodeURIComponent(book.author)}`} className="font-medium text-accent hover:underline">
@@ -334,7 +334,7 @@ export default function BookDetailPage() {
                 onClick={() => onShelfChange(pendingShelf)}
                 aria-label={currentShelfValue ? 'Update bookshelf' : 'Add to my bookshelf'}
                 title={shelfDirty ? 'Confirm bookshelf choice' : 'Choose a shelf first'}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow transition hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-40"
+                className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow transition hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-40"
               >
                 <Plus className="h-5 w-5" />
               </button>
@@ -346,7 +346,7 @@ export default function BookDetailPage() {
             <button
               type="button"
               onClick={() => (isCurrentBook ? player.toggle() : player.playBook(book))}
-              className="flex min-h-12 items-center gap-2 rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="flex min-h-10 sm:min-h-12 items-center gap-2 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               {isCurrentBook && player.isPlaying ? (
                 <Pause className="h-5 w-5 fill-current" />
@@ -372,7 +372,7 @@ export default function BookDetailPage() {
                   ? `Downloading ${activeDownloadPercent}% — tap to cancel`
                   : 'Save the full audiobook on this device for offline listening in the app'
               }
-              className="relative flex min-h-12 items-center overflow-hidden rounded-full border border-subtle bg-surface px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
+              className="relative flex min-h-10 sm:min-h-12 items-center overflow-hidden rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
             >
               {activeDownload && (
                 <span
@@ -421,7 +421,7 @@ export default function BookDetailPage() {
                   type="button"
                   onClick={() => setExpanded((v) => !v)}
                   aria-expanded={expanded}
-                  className="mt-1 flex min-h-11 items-center gap-1 text-sm font-medium text-accent"
+                  className="mt-1 flex min-h-10 sm:min-h-11 items-center gap-1 text-sm font-medium text-accent"
                 >
                   {expanded ? 'Show less' : 'Show more'}
                   <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
@@ -434,7 +434,7 @@ export default function BookDetailPage() {
 
       <section id="chapters" className="mt-12 scroll-mt-24">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-serif text-2xl font-bold">
+          <h2 className="font-serif text-xl sm:text-2xl font-bold">
             Chapters{' '}
             <span className="tabular text-base font-normal text-muted">
               ({visibleChapters.length}
@@ -500,7 +500,7 @@ export default function BookDetailPage() {
                   type="button"
                   onClick={() => player.playChapter(book, chapter.index)}
                   aria-label={`Play chapter ${chapter.index + 1}: ${chapter.title}`}
-                  className="flex min-h-11 min-w-0 flex-1 items-center text-left"
+                  className="flex min-h-10 sm:min-h-11 min-w-0 flex-1 items-center text-left"
                 >
                   <span className={cn('truncate text-sm', isActive ? 'font-semibold text-primary' : 'text-primary')} title={chapter.title}>
                     {chapter.title}

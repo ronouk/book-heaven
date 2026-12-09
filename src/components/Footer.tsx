@@ -31,7 +31,7 @@ export default function Footer() {
               to={link.to}
               onMouseEnter={() => link.to === '/about' && prefetchRoute('about')}
               onFocus={() => link.to === '/about' && prefetchRoute('about')}
-              className="menu-glow -mx-2 flex min-h-11 items-center rounded-full px-2 transition hover:text-primary"
+              className="menu-glow -mx-2 flex min-h-10 sm:min-h-11 items-center rounded-full px-2 transition hover:text-primary"
             >
               {link.label}
             </Link>

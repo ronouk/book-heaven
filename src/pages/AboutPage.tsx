@@ -95,7 +95,7 @@ export default function AboutPage() {
     <div className="mx-auto max-w-4xl">
       <section className="pt-4 pb-2 text-center md:pt-8">
         <Logo className="mx-auto h-16 text-accent" />
-        <h1 className="mt-4 font-serif text-4xl font-bold md:text-5xl">About Book Heaven</h1>
+        <h1 className="mt-4 font-serif text-3xl sm:text-4xl font-bold md:text-5xl">About Book Heaven</h1>
         <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-secondary">
           Welcome to your cozy corner of classic stories. Book Heaven gathers thousands of free public-domain
           audiobooks — read aloud by generous volunteers and lovingly preserved — and wraps them in a warm little
@@ -106,19 +106,19 @@ export default function AboutPage() {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
             to="/browse"
-            className="flex min-h-12 items-center gap-1.5 rounded-full bg-accent px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            className="flex min-h-10 sm:min-h-12 items-center gap-1.5 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
           >
             Browse the catalog <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
             to="/library"
-            className="flex min-h-12 items-center rounded-full border border-subtle bg-surface px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="flex min-h-10 sm:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             My Library
           </Link>
           <Link
             to="/stats"
-            className="flex min-h-12 items-center rounded-full border border-subtle bg-surface px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="flex min-h-10 sm:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             Statistics
           </Link>

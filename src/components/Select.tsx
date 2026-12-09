@@ -113,7 +113,7 @@ export default function Select({
           setOpen((value) => !value)
         }}
         className={cn(
-          'flex h-11 w-full items-center justify-between gap-2 rounded-full border border-subtle bg-surface pr-5 pl-3 text-sm text-primary transition focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none',
+          'flex h-10 w-full items-center justify-between gap-2 rounded-full border border-subtle bg-surface pr-5 pl-3 text-sm text-primary transition focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none sm:h-11',
           open && 'border-accent ring-2 ring-accent/30',
         )}
       >

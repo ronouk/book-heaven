@@ -58,12 +58,12 @@ export default function Header() {
   }
 
   const iconButton =
-    'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary'
+    'flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary'
 
   return (
     <header className="glass sticky top-0 z-40 border-b border-subtle">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-4 md:h-16 md:gap-4">
-        <Link to="/" className="flex min-h-11 items-center gap-2.5" aria-label="Book Heaven home">
+        <Link to="/" className="flex min-h-10 sm:min-h-11 items-center gap-2.5" aria-label="Book Heaven home">
           <Logo className="h-8" />
           <span className="font-serif text-lg font-bold whitespace-nowrap text-primary">Book Heaven</span>
         </Link>
@@ -80,7 +80,7 @@ export default function Header() {
               onFocus={() => warmNavLink(link.to)}
               className={({ isActive }) =>
                 cn(
-                  'menu-glow flex min-h-11 items-center rounded-full px-3 text-sm font-medium transition',
+                  'menu-glow flex min-h-10 sm:min-h-11 items-center rounded-full px-3 text-sm font-medium transition',
                   isActive ? 'text-accent' : 'text-secondary hover:bg-elevated hover:text-primary',
                 )
               }
@@ -105,7 +105,7 @@ export default function Header() {
             <button
               type="button"
               onClick={promptInstall}
-              className="menu-glow flex h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-accent transition hover:bg-elevated max-sm:px-2"
+              className="menu-glow flex h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-accent transition hover:bg-elevated max-sm:px-2 sm:h-11"
             >
               <Download className="h-5 w-5" />
               <span className="hidden sm:inline">Install app</span>
@@ -142,7 +142,7 @@ export default function Header() {
                 aria-haspopup="menu"
                 aria-expanded={userMenuOpen}
                 aria-label={`Account menu for ${user.name ?? user.email ?? 'your account'}`}
-                className="menu-glow flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-subtle bg-elevated transition hover:border-accent"
+                className="menu-glow flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-subtle bg-elevated transition hover:border-accent"
               >
                 {user.avatarUrl ? (
                   <span className="absolute inset-0 overflow-hidden rounded-full">
@@ -167,14 +167,14 @@ export default function Header() {
                   <Link
                     to="/stats"
                     onClick={() => setUserMenuOpen(false)}
-                    className="menu-glow mt-3 flex min-h-11 items-center rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                    className="menu-glow mt-3 flex min-h-10 sm:min-h-11 items-center rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
                   >
                     My statistics
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="menu-glow mt-2 flex min-h-11 w-full items-center gap-2 rounded-full px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                    className="menu-glow mt-2 flex min-h-10 sm:min-h-11 w-full items-center gap-2 rounded-full px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
                   >
                     <LogOut className="h-4 w-4" /> Sign out
                   </button>
