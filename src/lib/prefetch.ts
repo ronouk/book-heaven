@@ -24,6 +24,20 @@ const warmedRoutes = new Set<PrefetchRoute>()
 const warmedSearches = new Set<string>()
 let idleScheduled = false
 
+/**
+ * True on metered/slow connections (Save-Data, 2G/3G), where aggressive
+ * background warming costs the user data and battery for searches they may
+ * never open. Intent-driven warming (hover, scroll-ahead) is unaffected.
+ */
+function constrainedConnection(): boolean {
+  const connection = (
+    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+  ).connection
+  if (!connection) return false
+  if (connection.saveData) return true
+  return ['slow-2g', '2g', '3g'].includes(connection.effectiveType ?? '')
+}
+
 export function prefetchRoute(route: PrefetchRoute): void {
   if (warmedRoutes.has(route)) return
   warmedRoutes.add(route)
@@ -92,6 +106,7 @@ export function prefetchSorts(params: BrowsePrefetchParams): void {
   if (warmedSorts.has(key)) return
   warmedSorts.add(key)
   const warm = async (): Promise<void> => {
+    if (constrainedConnection()) return
     for (const sort of ['newest', 'title'] as BookSort[]) {
       const sortKey = JSON.stringify({ ...params, sort, pages: 2 })
       if (warmedSearches.has(sortKey)) continue
@@ -186,6 +201,9 @@ export function scheduleIdlePrefetch(): void {
     prefetchRoute('library')
     prefetchRoute('stats')
     prefetchRoute('book')
+    // Route chunks are same-origin and tiny; catalogue warming is the
+    // expensive part, so skip it entirely on constrained connections.
+    if (constrainedConnection()) return
     prefetchBrowse({}, 3)
     // Homepage LibriVox grid: page 1 powers the grid itself; warming pages
     // 2–3 here makes "View all" and Browse's LibriVox view instant too.

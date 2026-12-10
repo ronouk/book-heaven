@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Clock, Download, Pause, Play, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { fetchTopDownloadedBooks, sourceLabel, type BookSummary } from '../lib/archive'
+import { TOP_DOWNLOADED_POOL, sourceLabel } from '../lib/archive'
 import { formatCount } from '../lib/format'
 import { prefetchBookDetail, prefetchRoute } from '../lib/prefetch'
 import { usePlayer } from '../player/PlayerContext'
@@ -22,28 +22,7 @@ function dailyIndex(length: number, key: string): number {
 
 export default function BookOfTheDay() {
   const player = usePlayer()
-  const [books, setBooks] = useState<BookSummary[]>([])
-  const [failed, setFailed] = useState(false)
   const [dayKey, setDayKey] = useState(() => dayKeyOf(new Date()))
-
-  useEffect(() => {
-    let cancelled = false
-    fetchTopDownloadedBooks(100)
-      .then((fetched) => {
-        if (cancelled) return
-        if (fetched.length === 0) {
-          setFailed(true)
-          return
-        }
-        setBooks(fetched)
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   // Roll over at local midnight even while the app stays open; refocusing
   // covers timers throttled in a background tab.
@@ -71,31 +50,13 @@ export default function BookOfTheDay() {
     }
   }, [])
 
-  const book = books.length > 0 ? (books[dailyIndex(books.length, dayKey)] ?? null) : null
+  // Bundled snapshot: the real book renders on the first paint, no fetch.
+  const book =
+    TOP_DOWNLOADED_POOL.length > 0
+      ? (TOP_DOWNLOADED_POOL[dailyIndex(TOP_DOWNLOADED_POOL.length, dayKey)] ?? null)
+      : null
 
-  if (failed) return null
-
-  if (!book) {
-    return (
-      <section aria-label="Book of the day" aria-busy="true" className="w-full">
-        <div className="rounded-2xl border border-subtle bg-surface p-4 sm:p-5">
-          <div className="h-4 w-32 animate-pulse rounded bg-elevated" />
-          <div className="mt-4 flex gap-4">
-            <div className="aspect-[2/3] w-28 shrink-0 animate-pulse rounded-xl bg-elevated sm:w-32" />
-            <div className="min-w-0 flex-1">
-              <div className="h-5 w-3/4 animate-pulse rounded bg-elevated" />
-              <div className="mt-2 h-4 w-1/2 animate-pulse rounded bg-elevated" />
-              <div className="mt-3 h-3 w-2/3 animate-pulse rounded bg-elevated" />
-              <div className="mt-5 flex gap-2">
-                <div className="h-10 w-24 animate-pulse rounded-full bg-elevated sm:h-11" />
-                <div className="h-10 w-28 animate-pulse rounded-full bg-elevated sm:h-11" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-    )
-  }
+  if (!book) return null
 
   const href = `/book/${encodeURIComponent(book.identifier)}`
   const isCurrent = player.book?.identifier === book.identifier

@@ -1,4 +1,9 @@
 import { parseIaLength } from './format'
+import categoriesJson from '../data/categories.json'
+import homeLibrivoxNewestJson from '../data/home-librivox-newest.json'
+import homeTrendingJson from '../data/home-trending.json'
+import languagesJson from '../data/languages.json'
+import topDownloadedJson from '../data/top-downloaded.json'
 
 export type BookSource = 'all' | 'librivox' | 'archive' | 'gutenberg'
 export type BookSort = 'popular' | 'newest' | 'title' | 'runtimeAsc' | 'runtimeDesc'
@@ -23,10 +28,10 @@ export const SORT_OPTIONS: Array<{ value: BookSort; label: string }> = [
 
 // Internet Archive stores language inconsistently ("eng", "en", "English"…),
 // so every candidate carries several query forms. The filter list itself is
-// derived from live catalogue counts (fetchLanguageOptions): languages with
-// at least LANGUAGE_MIN_BOOKS books in our collections get their own entry,
-// everything else falls under 'other'. A hand-picked list would drift out of
-// date and offer filters that lead to empty pages.
+// derived from live catalogue counts and shipped as a bundled snapshot
+// (languages with at least 100 books in our collections get their own entry,
+// everything else falls under 'other') so filters render instantly on the
+// first paint instead of after a 51-query probe.
 const LANGUAGE_CANDIDATES: Array<{ code: string; label: string; forms: string[] }> = [
   { code: 'en', label: 'English', forms: ['eng', 'en', 'English'] },
   { code: 'es', label: 'Spanish', forms: ['spa', 'es', 'Spanish'] },
@@ -89,29 +94,13 @@ const LANGUAGE_LABELS: Record<string, string> = Object.fromEntries(
   LANGUAGE_CANDIDATES.map((candidate) => [candidate.code, candidate.label]),
 )
 
-const LANGUAGE_MIN_BOOKS = 100
-// Shown until the first live count finishes (or if probing fails entirely).
+// The main-language list is a bundled snapshot (src/data/languages.json,
+// regenerated daily from live IA counts by scripts/generate-static-data.mjs)
+// so the first paint already offers the right filters with zero network.
 const FALLBACK_MAIN_LANGUAGES = ['en', 'fr', 'de', 'es', 'ru', 'vi', 'nl', 'it', 'pt']
-const LANGUAGE_CACHE_KEY = 'book-heaven:languages:v1'
-const LANGUAGE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000
-
-interface LanguageCache {
-  at: number
-  codes: string[]
-}
-
-function readLanguageCache(): LanguageCache | null {
-  try {
-    const raw = localStorage.getItem(LANGUAGE_CACHE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as LanguageCache
-    return Array.isArray(parsed.codes) ? parsed : null
-  } catch {
-    return null
-  }
-}
-
-let mainLanguageCodes: string[] = readLanguageCache()?.codes ?? FALLBACK_MAIN_LANGUAGES
+const bundledLanguageCodes: string[] = Array.isArray(languagesJson) ? languagesJson : []
+const mainLanguageCodes: string[] =
+  bundledLanguageCodes.length > 0 ? bundledLanguageCodes : FALLBACK_MAIN_LANGUAGES
 
 export function getLanguageOptions(): Array<{ value: LanguageCode; label: string }> {
   return [
@@ -125,71 +114,11 @@ export function getLanguageOptions(): Array<{ value: LanguageCode; label: string
 }
 
 /**
- * Rebuilds the main-language list from live IA counts in our collections
- * (languages with >= LANGUAGE_MIN_BOOKS books), cached for 30 days. The
- * count queries use rows=1, so each response is tiny; they run 3-wide in
- * the background and never block browsing — the cached/fallback list is
- * used until they finish.
+ * The language options come from the bundled daily snapshot, so this never
+ * touches the network — Browse can render its filters on the first paint.
  */
-let languageProbeInFlight: Promise<Array<{ value: LanguageCode; label: string }>> | null = null
-
 export function fetchLanguageOptions(): Promise<Array<{ value: LanguageCode; label: string }>> {
-  const cached = readLanguageCache()
-  if (cached && Date.now() - cached.at < LANGUAGE_CACHE_TTL_MS) {
-    mainLanguageCodes = cached.codes
-    return Promise.resolve(getLanguageOptions())
-  }
-  // Concurrent callers (e.g. a remounted page) share one probe run instead
-  // of flooding the catalogue API with duplicate count queries.
-  languageProbeInFlight ??= probeLanguageOptions().finally(() => {
-    languageProbeInFlight = null
-  })
-  return languageProbeInFlight
-}
-
-async function probeLanguageOptions(): Promise<Array<{ value: LanguageCode; label: string }>> {
-  const counts = new Map<string, number>()
-  const probeCandidate = async (candidate: (typeof LANGUAGE_CANDIDATES)[number]) => {
-    try {
-      const params = new URLSearchParams({
-        q: `(collection:librivoxaudio OR collection:gutenberg OR collection:audio_bookspoetry) AND mediatype:audio AND format:MP3 AND language:(${candidate.forms.join(' OR ')})`,
-        rows: '1',
-        output: 'json',
-      })
-      params.append('fl[]', 'identifier')
-      const res = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
-        signal: AbortSignal.timeout(20000),
-      })
-      if (!res.ok) return
-      const data = (await res.json()) as { response?: { numFound?: number } }
-      counts.set(candidate.code, data.response?.numFound ?? 0)
-    } catch {
-      // A failed probe just leaves that language out of this refresh cycle.
-    }
-  }
-
-  for (let i = 0; i < LANGUAGE_CANDIDATES.length; i += 3) {
-    // Yield to any user search in flight; probes are background work.
-    await waitForSearchIdle()
-    await Promise.all(LANGUAGE_CANDIDATES.slice(i, i + 3).map(probeCandidate))
-  }
-
-  const codes = LANGUAGE_CANDIDATES.filter(
-    (candidate) => (counts.get(candidate.code) ?? 0) >= LANGUAGE_MIN_BOOKS,
-  )
-    .sort((a, b) => (counts.get(b.code) ?? 0) - (counts.get(a.code) ?? 0))
-    .map((candidate) => candidate.code)
-
-  // Keep the previous list if probing produced nothing usable.
-  if (codes.length === 0) return getLanguageOptions()
-
-  mainLanguageCodes = codes
-  try {
-    localStorage.setItem(LANGUAGE_CACHE_KEY, JSON.stringify({ at: Date.now(), codes }))
-  } catch {
-    // Storage unavailable; the in-memory list still applies for this session.
-  }
-  return getLanguageOptions()
+  return Promise.resolve(getLanguageOptions())
 }
 
 function languageParts(code: string): string[] {
@@ -262,78 +191,21 @@ export function categoryIdForSubject(subject: string): string | null {
 }
 
 // Only categories with at least one usable book are offered anywhere, so a
-// category can never lead to an empty shelf. Probing reuses searchBooks, so
-// it also warms each category's first page for the click that follows.
-// Cached 30 days like the language list; the full list shows until the
-// first probe completes.
-const CATEGORY_CACHE_KEY = 'book-heaven:categories:v1'
-const CATEGORY_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000
-
-interface CategoryCache {
-  at: number
-  ids: string[]
-}
-
-function readCategoryCache(): CategoryCache | null {
-  try {
-    const raw = localStorage.getItem(CATEGORY_CACHE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as CategoryCache
-    return Array.isArray(parsed.ids) ? parsed : null
-  } catch {
-    return null
-  }
-}
-
-let availableCategoryIds: string[] =
-  readCategoryCache()?.ids ?? BOOK_CATEGORIES.map((c) => c.id)
+// category can never lead to an empty shelf. Availability is a bundled
+// snapshot (src/data/categories.json, regenerated daily) — correct on the
+// first paint with no runtime probing.
+const bundledCategoryIds: string[] = Array.isArray(categoriesJson) ? categoriesJson : []
+const knownCategoryIds = new Set(BOOK_CATEGORIES.map((c) => c.id))
+const availableCategoryIds: string[] = bundledCategoryIds.some((id) => knownCategoryIds.has(id))
+  ? bundledCategoryIds.filter((id) => knownCategoryIds.has(id))
+  : BOOK_CATEGORIES.map((c) => c.id)
 
 export function getAvailableCategories(): BookCategory[] {
   return BOOK_CATEGORIES.filter((c) => availableCategoryIds.includes(c.id))
 }
 
-let categoryProbeInFlight: Promise<BookCategory[]> | null = null
-
 export function fetchAvailableCategories(): Promise<BookCategory[]> {
-  const cached = readCategoryCache()
-  if (cached && Date.now() - cached.at < CATEGORY_CACHE_TTL_MS) {
-    availableCategoryIds = cached.ids
-    return Promise.resolve(getAvailableCategories())
-  }
-  categoryProbeInFlight ??= probeCategories().finally(() => {
-    categoryProbeInFlight = null
-  })
-  return categoryProbeInFlight
-}
-
-async function probeCategories(): Promise<BookCategory[]> {
-  const usable = new Map<string, boolean>()
-  for (let i = 0; i < BOOK_CATEGORIES.length; i += 3) {
-    // Background work: yield to any search the user is waiting on.
-    await waitForSearchIdle()
-    await Promise.all(
-      BOOK_CATEGORIES.slice(i, i + 3).map(async (category) => {
-        try {
-          const result = await searchBooks({ genre: category.id, page: 1, rows: 24 })
-          usable.set(category.id, result.books.length > 0)
-        } catch {
-          // A failed probe keeps the category's previous availability.
-        }
-      }),
-    )
-  }
-  if (usable.size === 0) return getAvailableCategories()
-  const ids = BOOK_CATEGORIES.filter(
-    (c) => usable.get(c.id) ?? availableCategoryIds.includes(c.id),
-  ).map((c) => c.id)
-  if (ids.length === 0) return getAvailableCategories()
-  availableCategoryIds = ids
-  try {
-    localStorage.setItem(CATEGORY_CACHE_KEY, JSON.stringify({ at: Date.now(), ids }))
-  } catch {
-    // Storage unavailable; the in-memory list still applies for this session.
-  }
-  return getAvailableCategories()
+  return Promise.resolve(getAvailableCategories())
 }
 
 export interface BookSummary {
@@ -388,191 +260,23 @@ export function coverFallbackUrl(identifier: string): string {
   return `https://covers.openlibrary.org/b/ia/${encodeURIComponent(identifier)}-L.jpg`
 }
 
-function isUnattributedAuthor(author: string): boolean {
-  const lowered = author
-    .trim()
-    .toLowerCase()
-    .replace(/[[\]]/g, '')
-  return (
-    lowered === '' ||
-    lowered === 'n/a' ||
-    lowered === 'none' ||
-    lowered.includes('unknown') ||
-    lowered.includes('various') ||
-    lowered.includes('anonymous') ||
-    lowered.includes('no author')
-  )
-}
-
 /**
- * The most-downloaded books in the catalogue (IA `downloads desc` over the
- * same collections as Browse), after the usual usable-book rules and with
- * unattributed authors removed — powers the homepage Book of the Day.
- * Three partitioned 100-row requests, merged by downloads. The resulting
- * pool is persisted for 30 days and served instantly from storage; once a
- * month it refreshes in the background (download rankings move slowly, so
- * a monthly check for new entrants is plenty). The network is only waited
- * on when no list exists yet.
+ * Bundled catalogue snapshots (src/data/*.json), regenerated daily from the
+ * live Internet Archive catalogue by scripts/generate-static-data.mjs and
+ * committed to the repo. They make the first paint render real content with
+ * zero network on any device; the client then refreshes search results in
+ * the background as before. `TOP_DOWNLOADED_POOL` is the 100 most-downloaded
+ * usable books with unattributed authors removed — it powers Book of the Day.
  */
-const TOP_DOWNLOADED_CACHE_KEY = 'book-heaven:top-downloaded:v1'
-const TOP_DOWNLOADED_TTL_MS = 30 * 24 * 60 * 60 * 1000
-
-interface TopDownloadedCache {
-  savedAt: number
-  books: BookSummary[]
-}
-
-function readTopDownloadedCache(): TopDownloadedCache | null {
-  try {
-    const raw = localStorage.getItem(TOP_DOWNLOADED_CACHE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as TopDownloadedCache
-    if (
-      typeof parsed.savedAt !== 'number' ||
-      !Array.isArray(parsed.books) ||
-      parsed.books.length === 0 ||
-      !parsed.books.every(
-        (b) => typeof b?.identifier === 'string' && typeof b?.title === 'string' && typeof b?.author === 'string',
-      )
-    ) {
-      return null
-    }
-    return parsed
-  } catch {
-    return null
-  }
-}
-
-function writeTopDownloadedCache(books: BookSummary[]): void {
-  try {
-    localStorage.setItem(
-      TOP_DOWNLOADED_CACHE_KEY,
-      JSON.stringify({ savedAt: Date.now(), books } satisfies TopDownloadedCache),
-    )
-  } catch {
-    // Storage unavailable or full; the in-memory cache still applies.
-  }
-}
-
-let topDownloadedCache: Promise<BookSummary[]> | null = null
-let topRefreshInFlight: Promise<BookSummary[]> | null = null
-
-function refreshTopDownloaded(limit: number): Promise<BookSummary[]> {
-  topRefreshInFlight ??= (async () => {
-    noteSearchStart()
-    try {
-      // Partitioned like Browse, so each book's source is known from its
-      // stream (the IA `collection` field is never fetched — see
-      // bookStreamDefs for why).
-      const streamDefs: Array<{ parts: string[]; knownCollections: string[] }> = [
-        { parts: ['collection:librivoxaudio'], knownCollections: ['librivoxaudio'] },
-        {
-          parts: ['collection:gutenberg', '-collection:librivoxaudio'],
-          knownCollections: ['gutenberg'],
-        },
-        {
-          parts: ['collection:audio_bookspoetry', '-collection:librivoxaudio', '-collection:gutenberg'],
-          knownCollections: ['audio_bookspoetry'],
-        },
-      ]
-      const fetchStream = async (def: (typeof streamDefs)[number]): Promise<BookSummary[]> => {
-        const params = new URLSearchParams({
-          q: [...def.parts, 'mediatype:audio', 'format:MP3'].join(' AND '),
-          rows: '100',
-          output: 'json',
-        })
-        for (const field of ['identifier', 'title', 'creator', 'downloads', 'date', 'runtime', 'language', 'subject']) {
-          params.append('fl[]', field)
-        }
-        params.append('sort[]', 'downloads desc')
-        const res = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
-          signal: AbortSignal.timeout(20000),
-        })
-        if (!res.ok) throw new Error(`Archive search failed (${res.status})`)
-        const data = (await res.json()) as { response: { docs: IaSearchDoc[] } }
-        return data.response.docs.map((doc) => ({
-          identifier: doc.identifier,
-          title: doc.title ?? 'Untitled',
-          author: toStringList(doc.creator).join(', ') || 'Unknown author',
-          downloads: doc.downloads ?? 0,
-          year: doc.date ? doc.date.slice(0, 4) : null,
-          publishedAt: parsePublishedAt(doc.date),
-          runtime: doc.runtime?.trim() ? doc.runtime.trim() : null,
-          language: formatLanguage(toStringList(doc.language)[0]),
-          collections: def.knownCollections,
-          subjects: toStringList(doc.subject)
-            .flatMap((s) => s.split(';'))
-            .map((s) => s.trim())
-            .filter(Boolean),
-        }))
-      }
-      const settled = await Promise.allSettled(streamDefs.map(fetchStream))
-      const seenIds = new Set<string>()
-      const summaries = settled
-        .flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
-        .filter((b) => {
-          if (seenIds.has(b.identifier)) return false
-          seenIds.add(b.identifier)
-          return true
-        })
-        .sort((a, b) => b.downloads - a.downloads)
-      if (summaries.length === 0) throw new Error('Archive search failed')
-      const usable = summaries.filter(
-        (b) =>
-          !isUnattributedAuthor(b.author) &&
-          b.subjects.length > 0 &&
-          (parseSearchRuntime(b.runtime) === 0 || parseSearchRuntime(b.runtime) >= 600),
-      )
-      // Verify in download order and stop once the pool is full: verifying
-      // all ~250 usable books first cost seconds of metadata fetches for
-      // books that never make the top 100.
-      const verified: BookSummary[] = []
-      for (let i = 0; i < usable.length && verified.length < limit; i += 48) {
-        verified.push(...(await verifyDurations(usable.slice(i, i + 48))))
-      }
-      const books = verified.slice(0, limit)
-      writeTopDownloadedCache(books)
-      return books
-    } finally {
-      noteSearchEnd()
-    }
-  })().finally(() => {
-    topRefreshInFlight = null
-  })
-  return topRefreshInFlight
-}
-
-export function fetchTopDownloadedBooks(limit = 100): Promise<BookSummary[]> {
-  topDownloadedCache ??= (async () => {
-    const cached = readTopDownloadedCache()
-    if (cached && cached.books.length > 0) {
-      if (Date.now() - cached.savedAt >= TOP_DOWNLOADED_TTL_MS) {
-        // Monthly refresh, off the critical path: the stored list keeps
-        // serving instantly while the new one is fetched at idle time.
-        const runRefresh = () => {
-          void refreshTopDownloaded(limit)
-            .then((fresh) => {
-              topDownloadedCache = Promise.resolve(fresh)
-            })
-            .catch(() => {})
-        }
-        const idleCallback = window.requestIdleCallback?.bind(window)
-        if (idleCallback) {
-          idleCallback(runRefresh, { timeout: 5000 })
-        } else {
-          window.setTimeout(runRefresh, 2000)
-        }
-      }
-      return cached.books
-    }
-    return refreshTopDownloaded(limit)
-  })()
-  // A failed fetch must not poison the cache for later attempts.
-  topDownloadedCache.catch(() => {
-    topDownloadedCache = null
-  })
-  return topDownloadedCache.then((books) => books.slice(0, limit))
-}
+export const TOP_DOWNLOADED_POOL: BookSummary[] = Array.isArray(topDownloadedJson)
+  ? (topDownloadedJson as BookSummary[])
+  : []
+export const HOME_TRENDING_BOOKS: BookSummary[] = Array.isArray(homeTrendingJson)
+  ? (homeTrendingJson as BookSummary[])
+  : []
+export const HOME_LIBRIVOX_NEWEST_BOOKS: BookSummary[] = Array.isArray(homeLibrivoxNewestJson)
+  ? (homeLibrivoxNewestJson as BookSummary[])
+  : []
 
 /**
  * Tiny concurrency limiter. Open Library 429-throttles bursts, and a fetch

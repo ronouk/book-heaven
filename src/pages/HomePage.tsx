@@ -5,6 +5,8 @@ import { startGoogleSignIn, useAuth } from '../lib/auth'
 import {
   fetchAvailableCategories,
   getAvailableCategories,
+  HOME_LIBRIVOX_NEWEST_BOOKS,
+  HOME_TRENDING_BOOKS,
   searchBooks,
   type BookCategory,
   type BookSummary,
@@ -49,14 +51,15 @@ const GRID_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols
 
 function BookGrid({
   loader,
+  initialBooks,
 }: {
   loader: (signal: AbortSignal) => Promise<BookSummary[]>
+  initialBooks?: BookSummary[]
 }) {
-  // Both homepage grids fetch their first page eagerly on mount: the search
-  // session + service-worker cache make repeat visits instant, and deferring
-  // the second grid behind scroll made it feel uncached. Later pages are
-  // warmed lazily at idle instead (see scheduleIdlePrefetch).
-  const [books, setBooks] = useState<BookSummary[] | null>(null)
+  // The bundled snapshot renders on the first paint with zero network; the
+  // loader then refreshes it in the background (first impression first).
+  // A failed refresh keeps the snapshot on screen instead of an error box.
+  const [books, setBooks] = useState<BookSummary[] | null>(initialBooks ?? null)
   const [error, setError] = useState<string | null>(null)
   const [retryNonce, setRetryNonce] = useState(0)
   const [expanded, setExpanded] = useState(false)
@@ -64,9 +67,13 @@ function BookGrid({
   useEffect(() => {
     const controller = new AbortController()
     loader(controller.signal)
-      .then(setBooks)
+      .then((fresh) => {
+        if (fresh.length > 0) setBooks(fresh)
+      })
       .catch((err: unknown) => {
-        if ((err as Error).name !== 'AbortError') setError('Could not load books. Check your connection and try again.')
+        if ((err as Error).name !== 'AbortError' && !(initialBooks && initialBooks.length > 0)) {
+          setError('Could not load books. Check your connection and try again.')
+        }
       })
     return () => controller.abort()
     // loader identity is stable per mount site; retryNonce drives refetch.
@@ -255,6 +262,7 @@ export default function HomePage() {
 
       <Section title="Trending Classics" viewAllTo="/browse" onViewAllIntent={() => prefetchBrowse()}>
         <BookGrid
+          initialBooks={HOME_TRENDING_BOOKS}
           loader={(signal) => searchBooks({ sort: 'popular', rows: 24, signal }).then((r) => r.books)}
         />
       </Section>
@@ -265,6 +273,7 @@ export default function HomePage() {
         onViewAllIntent={() => prefetchBrowse({ source: 'librivox' })}
       >
         <BookGrid
+          initialBooks={HOME_LIBRIVOX_NEWEST_BOOKS}
           loader={(signal) =>
             searchBooks({ source: 'librivox', sort: 'newest', rows: 24, signal }).then((r) => r.books)
           }

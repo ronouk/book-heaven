@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "icons": "node scripts/generate-icons.mjs",
+    "generate-data": "node scripts/generate-static-data.mjs",
     "preview": "vite preview",
     "server:dev": "npm --prefix server run dev",
     "server:db": "npm --prefix server run db:push"
