@@ -9,6 +9,7 @@ import { formatDateLong, progressPercent, watchedSeconds } from '../lib/stats'
 import { usePlayer } from '../player/PlayerContext'
 import { cn } from '../lib/cn'
 import BookCover from '../components/BookCover'
+import ConfirmDialog from '../components/ConfirmDialog'
 import Select from '../components/Select'
 
 const TABS: Array<{ status: ShelfStatus; label: string }> = [
@@ -39,6 +40,7 @@ export default function LibraryPage() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortMode>('recent')
   const [playError, setPlayError] = useState<string | null>(null)
+  const [pendingRemove, setPendingRemove] = useState<StoredBook | null>(null)
 
   const progressById = useMemo(
     () => new Map(allProgress.map((progress) => [progress.identifier, progress])),
@@ -273,7 +275,7 @@ export default function LibraryPage() {
                     )}
                     <button
                       type="button"
-                      onClick={() => updateShelf(book, null)}
+                      onClick={() => setPendingRemove(book)}
                       aria-label={`Remove ${book.title} from library`}
                       title="Remove from library"
                       className="ml-auto flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak"
@@ -287,6 +289,19 @@ export default function LibraryPage() {
           })}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        title="Remove from library?"
+        message={pendingRemove ? `Remove “${pendingRemove.title}” from your library? Your listening progress and statistics stay saved.` : ''}
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => {
+          if (pendingRemove) updateShelf(pendingRemove, null)
+          setPendingRemove(null)
+        }}
+        onClose={() => setPendingRemove(null)}
+      />
     </>
   )
 }

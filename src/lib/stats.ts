@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { localDateKey, type BookProgress } from './listening'
-import { useAllShelves, type StoredBook } from './localShelves'
+import type { StoredBook } from './localShelves'
 
 export interface UserGoals {
   dailyMinutes: number
@@ -194,8 +194,4 @@ export function formatDateLong(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-export function useFinishedShelves(): StoredBook[] {
-  return useAllShelves().filter((book) => book.status === 'FINISHED_READING')
 }

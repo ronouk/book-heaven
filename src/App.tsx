@@ -4,7 +4,7 @@ import AppShell from './components/AppShell'
 import AuthSync from './components/AuthSync'
 import AuthGate from './components/AuthGate'
 import HomePage from './pages/HomePage'
-import PlaceholderPage from './pages/PlaceholderPage'
+import NotFoundPage from './pages/NotFoundPage'
 import PlayerProvider from './player/PlayerContext'
 
 // Lazy routes keep the landing bundle small; src/lib/prefetch.ts warms these
@@ -42,7 +42,7 @@ export default function App() {
               }
             />
             <Route path="about" element={<AboutPage />} />
-            <Route path="*" element={<PlaceholderPage title="Page not found" step="This page does not exist in Book Heaven." />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

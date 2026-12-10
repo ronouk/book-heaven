@@ -41,10 +41,10 @@ export interface BrowsePrefetchParams {
 /**
  * Warms the search session for a Browse filter set. Page results are cached
  * inside the session, so the actual navigation is served without refetching;
- * warming page 2 as well makes the first scroll-load instant too.
+ * warming ahead makes the first scroll-loads instant too.
  */
-async function warmSearch(params: BrowsePrefetchParams, pages: number): Promise<void> {
-  for (let page = 1; page <= pages; page += 1) {
+async function warmSearch(params: BrowsePrefetchParams, fromPage: number, toPage: number): Promise<void> {
+  for (let page = fromPage; page <= toPage; page += 1) {
     // Never warm over the top of a search the user is waiting on.
     await waitForSearchIdle()
     try {
@@ -60,7 +60,21 @@ export function prefetchBrowse(params: BrowsePrefetchParams = {}, pages = 1): vo
   const key = JSON.stringify({ ...params, pages })
   if (warmedSearches.has(key)) return
   warmedSearches.add(key)
-  void warmSearch(params, pages)
+  void warmSearch(params, 1, pages)
+}
+
+const warmedAhead = new Set<string>()
+
+/**
+ * Keeps the next two pages of the filter set currently on screen warm, so
+ * scrolling (or "Load more") never waits on the network. Idle-gated inside
+ * warmSearch, and a no-op once a given page-two-ahead range was warmed.
+ */
+export function prefetchAhead(params: BrowsePrefetchParams, currentPage: number): void {
+  const key = JSON.stringify({ ...params, from: currentPage })
+  if (warmedAhead.has(key)) return
+  warmedAhead.add(key)
+  void warmSearch(params, currentPage + 1, currentPage + 2)
 }
 
 function scheduleIdle(task: () => void): void {
@@ -74,10 +88,11 @@ function scheduleIdle(task: () => void): void {
 let languagePrefetchStarted = false
 
 /**
- * Warms page 1 of every language filter, one language per idle slot and
- * strictly sequential. Selecting a language cold is slow — small pools need
- * several IA pages plus runtime checks before 24 usable books surface — so
- * the list is warmed in the background and the pick becomes instant.
+ * Warms the first three pages of every language filter, one language per
+ * idle slot and strictly sequential. Selecting a language cold is slow —
+ * small pools need several IA pages plus runtime checks before 24 usable
+ * books surface — so the list is warmed in the background and the pick,
+ * plus its first scroll-loads, become instant.
  * Sequential idle slots keep this from starving the page's own searches for
  * per-host connection slots, the failure mode of burst background work.
  */
@@ -91,10 +106,10 @@ export function prefetchLanguagePages(): void {
     const code = codes[index]
     if (code === undefined) return
     const params: BrowsePrefetchParams = { language: code }
-    const key = JSON.stringify({ ...params, pages: 1 })
+    const key = JSON.stringify({ ...params, pages: 3 })
     if (!warmedSearches.has(key)) {
       warmedSearches.add(key)
-      await warmSearch(params, 1)
+      await warmSearch(params, 1, 3)
     }
     scheduleIdle(() => void warmNext(index + 1))
   }
@@ -116,10 +131,10 @@ export function scheduleIdlePrefetch(): void {
     prefetchRoute('library')
     prefetchRoute('stats')
     prefetchRoute('book')
-    prefetchBrowse({}, 2)
-    // Homepage LibriVox grid: page 1 powers the grid itself; warming page 2
-    // here makes "View all" and Browse's LibriVox view instant too.
-    prefetchBrowse({ source: 'librivox', sort: 'newest' }, 2)
+    prefetchBrowse({}, 3)
+    // Homepage LibriVox grid: page 1 powers the grid itself; warming pages
+    // 2–3 here makes "View all" and Browse's LibriVox view instant too.
+    prefetchBrowse({ source: 'librivox', sort: 'newest' }, 3)
     prefetchLanguagePages()
   }
   scheduleIdle(warm)

@@ -31,7 +31,6 @@ service-account key or OAuth client secret needed. The only server setting is
 
 - `GET /api/health` — `{ ok, firebaseConfigured, signedIn }`
 - `GET /api/auth/me`, `PATCH /api/auth/preferences` (Bearer Firebase ID token required for the latter)
-- `GET /api/catalog/search`, `GET /api/catalog/book/:identifier` — Internet Archive proxy
 - `GET /api/library`, `POST /api/library/status`, `POST /api/library/progress`, `POST /api/library/merge` (guest merge; newer `updatedAt` wins, logs use max so re-merges are idempotent)
 - `POST /api/stats/heartbeat` — `{ seconds, dateKey }`, capped at 60s per call
 - `GET /api/stats/summary` — streak (≥10 min/day), totals, books by year, monthly minutes, 365-day heatmap, top genres/authors

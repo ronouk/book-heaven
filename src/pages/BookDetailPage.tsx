@@ -4,11 +4,12 @@ import { Link, useParams } from 'react-router-dom'
 import { coverUrl, fetchBook, sourceLabel, type BookDetail, type Chapter } from '../lib/archive'
 import { formatDuration, formatDurationLong } from '../lib/format'
 import { isChapterCompleted, useProgress } from '../lib/listening'
-import { syncShelfToServer } from '../lib/auth'
+import { syncShelfToServer, useAuth } from '../lib/auth'
 import { setShelf, useShelf, type ShelfStatus } from '../lib/localShelves'
 import { useOfflineChapter, useOfflineCount } from '../lib/offlineAudio'
 import { usePlayer } from '../player/PlayerContext'
 import { cn } from '../lib/cn'
+import { SignInDialog } from '../components/AuthGate'
 import BookCover from '../components/BookCover'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Select from '../components/Select'
@@ -128,6 +129,8 @@ export default function BookDetailPage() {
   const [descOverflow, setDescOverflow] = useState(false)
   const descRef = useRef<HTMLParagraphElement | null>(null)
   const [pendingShelf, setPendingShelf] = useState('')
+  const [shelfSignInOpen, setShelfSignInOpen] = useState(false)
+  const { user, loading: authLoading } = useAuth()
   const [chapterQuery, setChapterQuery] = useState('')
   const shelf = useShelf(identifier)
 
@@ -238,6 +241,9 @@ export default function BookDetailPage() {
     : 0
   const currentShelfValue = shelf?.status ?? ''
   const shelfDirty = pendingShelf !== currentShelfValue
+  // The confirm button mirrors the pending choice: trash (destructive) when
+  // the staged action is removal, plus otherwise.
+  const removingShelf = shelfDirty && pendingShelf === ''
 
   const detailRows: Array<{ label: string; value: string }> = []
   if (book.collections.length > 0) detailRows.push({ label: 'Source', value: sourceLabel(book) })
@@ -319,9 +325,16 @@ export default function BookDetailPage() {
                 id="shelf-status"
                 ariaLabel="My Bookshelf"
                 value={pendingShelf}
-                onChange={setPendingShelf}
+                onChange={(value) => {
+                  // Shelves live in the account; guests get the sign-in prompt instead of a local-only save.
+                  if (!user) {
+                    if (!authLoading) setShelfSignInOpen(true)
+                    return
+                  }
+                  setPendingShelf(value)
+                }}
                 options={[
-                  { value: '', label: 'Not in my library' },
+                  { value: '', label: user && currentShelfValue ? 'Remove from Library' : 'Not in my library' },
                   { value: 'WANT_TO_READ', label: 'Want to Read' },
                   { value: 'CURRENTLY_READING', label: 'Currently Reading' },
                   { value: 'FINISHED_READING', label: 'Finished Reading' },
@@ -332,14 +345,25 @@ export default function BookDetailPage() {
                 type="button"
                 disabled={!shelfDirty}
                 onClick={() => onShelfChange(pendingShelf)}
-                aria-label={currentShelfValue ? 'Update bookshelf' : 'Add to my bookshelf'}
-                title={shelfDirty ? 'Confirm bookshelf choice' : 'Choose a shelf first'}
-                className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow transition hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:opacity-40"
+                aria-label={
+                  removingShelf ? 'Remove from my library' : currentShelfValue ? 'Update bookshelf' : 'Add to my bookshelf'
+                }
+                title={shelfDirty ? (removingShelf ? 'Remove from my library' : 'Confirm bookshelf choice') : 'Choose a shelf first'}
+                className={cn(
+                  'flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full shadow transition focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40 cursor-pointer',
+                  removingShelf
+                    ? 'bg-streak text-black hover:opacity-90 focus-visible:ring-streak'
+                    : 'bg-accent text-white hover:bg-accent-hover focus-visible:ring-accent',
+                )}
               >
-                <Plus className="h-5 w-5" />
+                {removingShelf ? <Trash2 className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
               </button>
             </div>
-            {shelfDirty && <p className="mt-1.5 text-xs text-muted">Tap + to save to your bookshelf.</p>}
+            {shelfDirty && (
+              <p className="mt-1.5 text-xs text-muted">
+                {removingShelf ? 'Tap the trash icon to remove this book from your library.' : 'Tap + to save to your bookshelf.'}
+              </p>
+            )}
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -517,6 +541,8 @@ export default function BookDetailPage() {
           )}
         </ol>
       </section>
+
+      <SignInDialog kind="shelf" open={shelfSignInOpen} onClose={() => setShelfSignInOpen(false)} />
     </>
   )
 }

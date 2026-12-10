@@ -4,7 +4,7 @@ import { UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { startGoogleSignIn, useAuth } from '../lib/auth'
 
-type GateKind = 'stats' | 'library'
+type GateKind = 'stats' | 'library' | 'shelf'
 
 const COPY: Record<
   GateKind,
@@ -24,9 +24,16 @@ const COPY: Record<
     description:
       'Your bookshelves are saved to your account, so your reading history stays preserved and in sync across devices. You can keep browsing and listening as a guest, but signing in will merge this device\'s shelves into your account, so your library follows you everywhere.',
   },
+  shelf: {
+    heading: 'My Bookshelf',
+    placeholder: 'Sign in to use your bookshelf.',
+    title: 'Sign in to use your bookshelf',
+    description:
+      'Your bookshelves are saved to your account, so your reading list stays preserved and in sync across devices. Sign in to add this book to your library — you can keep browsing and listening as a guest in the meantime.',
+  },
 }
 
-function SignInDialog({
+export function SignInDialog({
   kind,
   open,
   onClose,

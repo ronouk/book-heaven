@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { prefetchLanguagePages } from '../lib/prefetch'
+import { prefetchAhead, prefetchLanguagePages } from '../lib/prefetch'
 import {
   SOURCE_OPTIONS,
   SORT_OPTIONS,
@@ -113,6 +113,8 @@ export default function BrowsePage() {
         setTotal(result.total)
         setHasMore(result.hasMore)
         setPage(1)
+        // Stay two pages ahead: warm pages 2–3 in the background (idle-gated).
+        if (result.hasMore) prefetchAhead({ query, genre, source, language, sort }, 1)
       })
       .catch((err: unknown) => {
         if ((err as Error).name !== 'AbortError') {
@@ -151,6 +153,8 @@ export default function BrowsePage() {
         setHasMore(result.hasMore)
         setPage(nextPage)
         setError(null)
+        // Stay two pages ahead of the newly appended page as well.
+        if (result.hasMore) prefetchAhead({ query, genre, source, language, sort }, nextPage)
       })
       .catch(() => {
         if (gen === genRef.current) setError('Could not load more books. Use Load more to retry.')

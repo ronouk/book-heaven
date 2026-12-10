@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { cn } from '../lib/cn'
 
 export default function SearchBar({
@@ -15,6 +15,7 @@ export default function SearchBar({
   const [params] = useSearchParams()
   const [value, setValue] = useState(() => params.get('q') ?? '')
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const timer = useRef<number | null>(null)
   const prevValue = useRef(value)
 
@@ -36,6 +37,16 @@ export default function SearchBar({
     // go changes identity each render; value is the intended trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
+
+  useEffect(() => {
+    if (pathname === '/browse') return
+    // Leaving the results page clears the box. prevValue is reset first so the
+    // debounce effect above treats this as no-change instead of navigating
+    // back to /browse.
+    if (timer.current) window.clearTimeout(timer.current)
+    prevValue.current = ''
+    setValue('')
+  }, [pathname])
 
   const clear = () => {
     setValue('')

@@ -5,7 +5,6 @@ import express from 'express'
 import { optionalAuth } from './auth.js'
 import { config, firebaseConfigured } from './config.js'
 import { authRouter } from './routes/auth.js'
-import { catalogRouter } from './routes/catalog.js'
 import { libraryRouter } from './routes/library.js'
 import { statsRouter } from './routes/stats.js'
 
@@ -32,7 +31,6 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true, firebaseConfigured, signedIn: Boolean(req.user) })
 })
 app.use('/api/auth', authRouter)
-app.use('/api/catalog', catalogRouter)
 app.use('/api/library', libraryRouter)
 app.use('/api/stats', statsRouter)
 

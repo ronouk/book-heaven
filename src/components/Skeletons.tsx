@@ -18,15 +18,3 @@ export function BookGridSkeleton({ count = 12 }: { count?: number }) {
     </div>
   )
 }
-
-export function BookRowSkeleton({ count = 8 }: { count?: number }) {
-  return (
-    <div className="flex gap-4 overflow-hidden" role="status" aria-label="Loading books">
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="w-36 shrink-0 sm:w-44">
-          <BookCardSkeleton />
-        </div>
-      ))}
-    </div>
-  )
-}
