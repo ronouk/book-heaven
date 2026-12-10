@@ -10,3 +10,5 @@ server/prisma/*.db-journal
 .playwright-mcp/
 *.png
 !public/**/*.png
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

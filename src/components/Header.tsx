@@ -96,7 +96,7 @@ export default function Header() {
             onClick={() => setMobileSearchOpen((open) => !open)}
             aria-label="Toggle search"
             aria-expanded={mobileSearchOpen}
-            className={cn(iconButton, 'md:hidden')}
+            className={cn(iconButton, 'menu-glow md:hidden')}
           >
             <Search className="h-5 w-5" />
           </button>
@@ -182,15 +182,44 @@ export default function Header() {
               )}
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={handleSignIn}
-              title="Sign in with Google"
-              aria-label="Sign in with Google"
-              className={cn(iconButton, 'menu-glow border border-subtle bg-elevated')}
+            <div
+              className="relative"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setUserMenuOpen(false)
+              }}
             >
-              <UserRound className="h-5 w-5" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+                aria-label="Account menu"
+                className={cn(iconButton, 'menu-glow border border-subtle bg-elevated')}
+              >
+                <UserRound className="h-5 w-5" />
+              </button>
+              {userMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute top-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl border border-subtle bg-surface p-4 shadow-xl"
+                >
+                  <p className="text-sm font-semibold">Browsing as guest</p>
+                  <p className="mt-1 text-xs text-muted">
+                    Listen without an account. Sign in to keep your bookshelf and stats synced across devices.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false)
+                      handleSignIn()
+                    }}
+                    className="menu-glow mt-3 flex min-h-10 w-full items-center justify-center rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover sm:min-h-11"
+                  >
+                    Sign in with Google
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>

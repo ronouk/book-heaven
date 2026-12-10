@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { startGoogleSignIn, useAuth } from '../lib/auth'
@@ -53,39 +53,19 @@ const GRID_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols
 
 function BookGrid({
   loader,
-  defer = false,
 }: {
   loader: (signal: AbortSignal) => Promise<BookSummary[]>
-  // Deferred grids (below the fold) start fetching only when approached, so
-  // they don't compete with the first grid for IA/metadata connection slots.
-  defer?: boolean
 }) {
+  // Both homepage grids fetch their first page eagerly on mount: the search
+  // session + service-worker cache make repeat visits instant, and deferring
+  // the second grid behind scroll made it feel uncached. Later pages are
+  // warmed lazily at idle instead (see scheduleIdlePrefetch).
   const [books, setBooks] = useState<BookSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [retryNonce, setRetryNonce] = useState(0)
   const [expanded, setExpanded] = useState(false)
-  const [started, setStarted] = useState(!defer)
-  const rootRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    if (started) return
-    const el = rootRef.current
-    if (!el) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setStarted(true)
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '800px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [started])
-
-  useEffect(() => {
-    if (!started) return
     const controller = new AbortController()
     loader(controller.signal)
       .then(setBooks)
@@ -95,11 +75,11 @@ function BookGrid({
     return () => controller.abort()
     // loader identity is stable per mount site; retryNonce drives refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started, retryNonce])
+  }, [retryNonce])
 
   if (error) {
     return (
-      <div ref={rootRef} className="flex flex-wrap items-center gap-3 rounded-xl border border-subtle bg-surface px-4 py-5" role="alert">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-subtle bg-surface px-4 py-5" role="alert">
         <p className="text-sm text-secondary">{error}</p>
         <button
           type="button"
@@ -117,7 +97,7 @@ function BookGrid({
 
   if (!books) {
     return (
-      <div ref={rootRef} className={GRID_CLASS} role="status" aria-label="Loading books">
+      <div className={GRID_CLASS} role="status" aria-label="Loading books">
         {Array.from({ length: GRID_INITIAL_COUNT }).map((_, i) => (
           <div key={i} className="flex flex-col gap-2">
             <div className="aspect-[2/3] w-full animate-pulse rounded-xl bg-elevated" />
@@ -132,7 +112,7 @@ function BookGrid({
   const visible = expanded ? books : books.slice(0, GRID_INITIAL_COUNT)
 
   return (
-    <div ref={rootRef}>
+    <div>
       <div className={GRID_CLASS}>
         {visible.map((book) => (
           <BookCard key={book.identifier} book={book} />
@@ -262,7 +242,6 @@ export default function HomePage() {
         onViewAllIntent={() => prefetchBrowse({ source: 'librivox' })}
       >
         <BookGrid
-          defer
           loader={(signal) =>
             searchBooks({ source: 'librivox', sort: 'newest', rows: 24, signal }).then((r) => r.books)
           }

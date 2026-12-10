@@ -211,6 +211,17 @@ select:disabled {
   filter: drop-shadow(0 0 4px var(--accent-primary));
 }
 
+/* Touch screens have no hover, so taps glow while pressed instead. :active
+   releases the moment the finger lifts, so it cannot stick like :hover did. */
+@media (pointer: coarse) {
+  .menu-glow:active::before,
+  .theme-toggle:active::before {
+    opacity: 1;
+    animation-play-state: running;
+    filter: drop-shadow(0 0 4px var(--accent-primary));
+  }
+}
+
 /* About cards: each sets --card-accent; hover sweeps a tinted sheen across,
    warms the surface, and tints the border in that card's own hue. */
 .card-sheen::after {
@@ -316,6 +327,13 @@ select:disabled {
   .menu-glow:focus-within::before,
   .theme-toggle:focus-visible::before {
     opacity: 0.85;
+  }
+
+  @media (pointer: coarse) {
+    .menu-glow:active::before,
+    .theme-toggle:active::before {
+      opacity: 0.85;
+    }
   }
 
   .theme-icon-in {

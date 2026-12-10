@@ -14,7 +14,7 @@ import Select from '../components/Select'
 const TABS: Array<{ status: ShelfStatus; label: string }> = [
   { status: 'CURRENTLY_READING', label: 'Currently Reading' },
   { status: 'WANT_TO_READ', label: 'Want to Read' },
-  { status: 'FINISHED_READING', label: 'Finished' },
+  { status: 'FINISHED_READING', label: 'Finished Reading' },
 ]
 
 type SortMode = 'recent' | 'title' | 'author'
@@ -246,7 +246,7 @@ export default function LibraryPage() {
                           onClick={() => updateShelf(book, 'FINISHED_READING')}
                           className="flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
                         >
-                          <Check className="h-4 w-4" /> Mark finished
+                          <Check className="h-4 w-4" /> Mark as finished
                         </button>
                       </>
                     )}

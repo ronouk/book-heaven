@@ -117,6 +117,9 @@ export function scheduleIdlePrefetch(): void {
     prefetchRoute('stats')
     prefetchRoute('book')
     prefetchBrowse({}, 2)
+    // Homepage LibriVox grid: page 1 powers the grid itself; warming page 2
+    // here makes "View all" and Browse's LibriVox view instant too.
+    prefetchBrowse({ source: 'librivox', sort: 'newest' }, 2)
     prefetchLanguagePages()
   }
   scheduleIdle(warm)

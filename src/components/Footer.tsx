@@ -16,7 +16,7 @@ export default function Footer() {
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-secondary md:flex-row md:items-center md:justify-between">
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2.5">
-            <Logo className="h-6 text-muted" />
+            <Logo className="h-6" />
             <span className="font-serif font-semibold text-primary">Book Heaven</span>
           </div>
           <p className="max-w-md">

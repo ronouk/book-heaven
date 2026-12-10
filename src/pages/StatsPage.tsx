@@ -317,7 +317,8 @@ export default function StatsPage() {
         <SectionCard title="Listening — last 365 days">
           <div className="-mx-1 overflow-x-auto px-1 pb-1">
             <div className="w-max" style={{ display: 'grid', gridTemplateRows: 'repeat(7, 10px)', gridAutoFlow: 'column', gap: 3 }}>
-              {heatmap.map((day) => (
+              {/* Today first (leftmost), then backwards — matches the monthly chart. */}
+              {[...heatmap].reverse().map((day) => (
                 <span
                   key={day.dateKey}
                   title={`${formatDateLong(day.dateKey)}: ${Math.round(day.seconds / 60)} mins`}
@@ -340,7 +341,7 @@ export default function StatsPage() {
         <SectionCard title="Minutes per month">
           <VerticalBars
             unit="mins"
-            data={monthly.map((m) => ({ label: m.label, value: m.minutes, tooltip: `${m.key}: ${m.minutes} mins` }))}
+            data={[...monthly].reverse().map((m) => ({ label: m.label, value: m.minutes, tooltip: `${m.key}: ${m.minutes} mins` }))}
           />
         </SectionCard>
 

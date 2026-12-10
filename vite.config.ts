@@ -58,15 +58,17 @@ export default defineConfig({
       manifest: {
         name: 'Book Heaven',
         short_name: 'Book Heaven',
+        id: base,
         description: 'Free public-domain audiobooks with listening streaks and offline playback.',
         theme_color: '#22C55E',
         background_color: '#090D16',
         display: 'standalone',
+        orientation: 'portrait',
         start_url: base,
         scope: base,
         icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           {
             src: 'icons/maskable-512.png',
             sizes: '512x512',
@@ -103,6 +105,16 @@ export default defineConfig({
             options: {
               cacheName: 'openlibrary-search',
               expiration: { maxAgeSeconds: 60 * 60 * 24 * 7, maxEntries: 300 },
+            },
+          },
+          {
+            // Book covers served by Archive.org itself (the grid thumbnails):
+            // cache-first so homepage grids paint instantly on repeat visits.
+            urlPattern: /^https:\/\/archive\.org\/services\/img\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'archive-covers',
+              expiration: { maxAgeSeconds: 60 * 60 * 24 * 30, maxEntries: 500 },
             },
           },
           {
