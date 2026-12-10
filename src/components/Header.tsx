@@ -6,6 +6,7 @@ import { useTheme } from '../hooks/useTheme'
 import { logout, startGoogleSignIn, useAuth } from '../lib/auth'
 import { cn } from '../lib/cn'
 import { prefetchBrowse, prefetchRoute, type PrefetchRoute } from '../lib/prefetch'
+import { useGoals } from '../lib/stats'
 import ConfirmDialog from './ConfirmDialog'
 import Logo from './Logo'
 import SearchBar from './SearchBar'
@@ -37,6 +38,7 @@ export default function Header() {
   const { canInstall, promptInstall } = usePwaInstall()
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const { user, firebaseConfigured, loading: authLoading } = useAuth()
+  const goals = useGoals()
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [signInNotice, setSignInNotice] = useState<string | null>(null)
   const [confirmSignOut, setConfirmSignOut] = useState(false)
@@ -162,7 +164,7 @@ export default function Header() {
                   <p className="truncate text-sm font-semibold">{user.name ?? 'Book Heaven member'}</p>
                   {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
                   <p className="tabular mt-3 text-xs text-secondary">
-                    Daily goal: {user.preferences.dailyMinutes} mins • Yearly: {user.preferences.yearlyBooks} books
+                    Daily goal: {goals.dailyMinutes} mins • Yearly: {goals.yearlyBooks} books
                   </p>
                   <Link
                     to="/stats"
