@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { prefetchAhead, prefetchLanguagePages, prefetchSorts } from '../lib/prefetch'
+import { prefetchAhead, prefetchGenrePages, prefetchLanguagePages, prefetchSorts } from '../lib/prefetch'
 import {
   SOURCE_OPTIONS,
   SORT_OPTIONS,
+  categoryIdForGenreParam,
+  fetchAvailableCategories,
   fetchLanguageOptions,
+  getAvailableCategories,
+  getCategoryLabel,
   getLanguageOptions,
   searchBooks,
+  type BookCategory,
   type BookSort,
   type BookSource,
   type BookSummary,
@@ -39,6 +44,9 @@ export default function BrowsePage() {
   // Language list is derived from live catalogue counts; start from the
   // cached/fallback list and refresh it in the background once per mount.
   const [languageOptions, setLanguageOptions] = useState(getLanguageOptions)
+  // Same pattern as languages: cached/probed category list, refreshed in
+  // the background; empty categories are never offered.
+  const [categoryOptions, setCategoryOptions] = useState<BookCategory[]>(getAvailableCategories)
   const loadingMoreRef = useRef(false)
   const genRef = useRef(0)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
@@ -64,8 +72,13 @@ export default function BrowsePage() {
       void fetchLanguageOptions().then((options) => {
         if (!cancelled) setLanguageOptions(options)
       })
+      void fetchAvailableCategories().then((categories) => {
+        if (!cancelled) setCategoryOptions(categories)
+      })
       // Warm the other language pages too, so picking one feels instant.
       prefetchLanguagePages()
+      // Same for categories: warm pages 1–3 of each available category.
+      prefetchGenrePages()
     }
     // Idle-deferred: the probe burst must not starve the catalogue search
     // for the browser's per-host connection slots on first load.
@@ -214,11 +227,21 @@ export default function BrowsePage() {
               every unfiltered hit, most of which never pass our book rules. */}
           {formatCount(hasMore || loadingMore ? total : books.length)}{' '}
           {(hasMore || loadingMore ? total : books.length) === 1 ? 'audiobook' : 'audiobooks'}
-          {genre ? ` in ${genre}` : ''}
+          {genre ? ` in ${getCategoryLabel(genre)}` : ''}
         </p>
       )}
 
-      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3">
+      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Select
+          id="filter-category"
+          label="Category"
+          value={categoryIdForGenreParam(genre)}
+          options={[
+            { value: 'all', label: 'All Categories' },
+            ...categoryOptions.map((category) => ({ value: category.id, label: category.label })),
+          ]}
+          onChange={(v) => updateParams({ genre: v === 'all' ? null : v })}
+        />
         <Select
           id="filter-source"
           label="Collection Source"
@@ -248,9 +271,9 @@ export default function BrowsePage() {
             type="button"
             onClick={() => updateParams({ genre: null })}
             className="flex min-h-10 sm:min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white"
-            aria-label={`Clear genre filter ${genre}`}
+            aria-label={`Clear genre filter ${getCategoryLabel(genre)}`}
           >
-            {genre} <X className="h-4 w-4" />
+            {getCategoryLabel(genre)} <X className="h-4 w-4" />
           </button>
         </div>
       )}

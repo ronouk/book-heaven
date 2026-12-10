@@ -203,6 +203,139 @@ function languageParts(code: string): string[] {
   return forms ? [`language:(${forms.join(' OR ')})`] : []
 }
 
+// Curated categories are display labels over real IA subjects: "Mystery &
+// Thriller" and "Sci-Fi & Fantasy" match no IA subject verbatim (0 hits
+// probed live), so each maps to several related subjects OR-ed together.
+// The `genre` URL param carries the category id; a display label or a raw
+// IA subject (book-detail subject chips) resolves through the same helpers.
+export interface BookCategory {
+  id: string
+  label: string
+  subjects: string[]
+}
+
+export const BOOK_CATEGORIES: BookCategory[] = [
+  { id: 'fiction', label: 'Fiction', subjects: ['Fiction'] },
+  {
+    id: 'mystery-thriller',
+    label: 'Mystery & Thriller',
+    subjects: ['Thriller', 'Detective fiction', 'Mystery fiction', 'Crime fiction'],
+  },
+  {
+    id: 'sci-fi-fantasy',
+    label: 'Sci-Fi & Fantasy',
+    subjects: ['Science fiction', 'Fantasy', 'Fantasy fiction'],
+  },
+  { id: 'philosophy', label: 'Philosophy', subjects: ['Philosophy'] },
+  { id: 'history', label: 'History', subjects: ['History'] },
+  { id: 'biography', label: 'Biography', subjects: ['Biography'] },
+  { id: 'poetry', label: 'Poetry', subjects: ['Poetry'] },
+  { id: 'short-stories', label: 'Short Stories', subjects: ['Short Stories'] },
+]
+
+function findCategory(idOrLabel: string): BookCategory | undefined {
+  const lowered = idOrLabel.toLowerCase()
+  return BOOK_CATEGORIES.find((c) => c.id === idOrLabel || c.label.toLowerCase() === lowered)
+}
+
+export function resolveCategorySubjects(genre: string | null | undefined): string[] | null {
+  if (!genre) return null
+  const category = findCategory(genre)
+  if (category) return category.subjects
+  const raw = genre.replace(/"/g, '').trim()
+  return raw ? [raw] : null
+}
+
+export function getCategoryLabel(genre: string): string {
+  return findCategory(genre)?.label ?? genre
+}
+
+/** Dropdown value for a genre param: the category id, or 'all' for raw-subject params. */
+export function categoryIdForGenreParam(genre: string | null): string {
+  if (!genre) return 'all'
+  return findCategory(genre)?.id ?? 'all'
+}
+
+export function categoryIdForSubject(subject: string): string | null {
+  const lowered = subject.toLowerCase()
+  return BOOK_CATEGORIES.find((c) => c.subjects.some((s) => s.toLowerCase() === lowered))?.id ?? null
+}
+
+// Only categories with at least one usable book are offered anywhere, so a
+// category can never lead to an empty shelf. Probing reuses searchBooks, so
+// it also warms each category's first page for the click that follows.
+// Cached 30 days like the language list; the full list shows until the
+// first probe completes.
+const CATEGORY_CACHE_KEY = 'book-heaven:categories:v1'
+const CATEGORY_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000
+
+interface CategoryCache {
+  at: number
+  ids: string[]
+}
+
+function readCategoryCache(): CategoryCache | null {
+  try {
+    const raw = localStorage.getItem(CATEGORY_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as CategoryCache
+    return Array.isArray(parsed.ids) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+let availableCategoryIds: string[] =
+  readCategoryCache()?.ids ?? BOOK_CATEGORIES.map((c) => c.id)
+
+export function getAvailableCategories(): BookCategory[] {
+  return BOOK_CATEGORIES.filter((c) => availableCategoryIds.includes(c.id))
+}
+
+let categoryProbeInFlight: Promise<BookCategory[]> | null = null
+
+export function fetchAvailableCategories(): Promise<BookCategory[]> {
+  const cached = readCategoryCache()
+  if (cached && Date.now() - cached.at < CATEGORY_CACHE_TTL_MS) {
+    availableCategoryIds = cached.ids
+    return Promise.resolve(getAvailableCategories())
+  }
+  categoryProbeInFlight ??= probeCategories().finally(() => {
+    categoryProbeInFlight = null
+  })
+  return categoryProbeInFlight
+}
+
+async function probeCategories(): Promise<BookCategory[]> {
+  const usable = new Map<string, boolean>()
+  for (let i = 0; i < BOOK_CATEGORIES.length; i += 3) {
+    // Background work: yield to any search the user is waiting on.
+    await waitForSearchIdle()
+    await Promise.all(
+      BOOK_CATEGORIES.slice(i, i + 3).map(async (category) => {
+        try {
+          const result = await searchBooks({ genre: category.id, page: 1, rows: 24 })
+          usable.set(category.id, result.books.length > 0)
+        } catch {
+          // A failed probe keeps the category's previous availability.
+        }
+      }),
+    )
+  }
+  if (usable.size === 0) return getAvailableCategories()
+  const ids = BOOK_CATEGORIES.filter(
+    (c) => usable.get(c.id) ?? availableCategoryIds.includes(c.id),
+  ).map((c) => c.id)
+  if (ids.length === 0) return getAvailableCategories()
+  availableCategoryIds = ids
+  try {
+    localStorage.setItem(CATEGORY_CACHE_KEY, JSON.stringify({ at: Date.now(), ids }))
+  } catch {
+    // Storage unavailable; the in-memory list still applies for this session.
+  }
+  return getAvailableCategories()
+}
+
 export interface BookSummary {
   identifier: string
   title: string
@@ -665,7 +798,14 @@ export async function searchBooks({
   const withCommon = (collections: string[]): string[] => {
     const parts = ['mediatype:audio', 'format:MP3', ...collections]
     parts.push(...languageParts(language))
-    if (genre) parts.push(`subject:("${genre.replace(/"/g, '')}")`)
+    if (genre) {
+      const subjects = resolveCategorySubjects(genre)
+      if (subjects?.length === 1) {
+        parts.push(`subject:("${subjects[0].replace(/"/g, '')}")`)
+      } else if (subjects && subjects.length > 1) {
+        parts.push(`(${subjects.map((s) => `subject:("${s.replace(/"/g, '')}")`).join(' OR ')})`)
+      }
+    }
     if (cleaned) parts.push(`(${cleaned})`)
     return parts
   }

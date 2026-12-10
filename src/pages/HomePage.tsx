@@ -2,22 +2,17 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { startGoogleSignIn, useAuth } from '../lib/auth'
-import { searchBooks, type BookSummary } from '../lib/archive'
+import {
+  fetchAvailableCategories,
+  getAvailableCategories,
+  searchBooks,
+  type BookCategory,
+  type BookSummary,
+} from '../lib/archive'
 import { prefetchBrowse, prefetchRoute, scheduleIdlePrefetch } from '../lib/prefetch'
 import { cn } from '../lib/cn'
 import BookCard from '../components/BookCard'
 import HomeStatsStrip from '../components/HomeStatsStrip'
-
-const GENRES = [
-  'Fiction',
-  'Mystery & Thriller',
-  'Sci-Fi & Fantasy',
-  'Philosophy',
-  'History',
-  'Biography',
-  'Poetry',
-  'Short Stories',
-]
 
 function Section({
   title,
@@ -137,11 +132,35 @@ function BookGrid({
 export default function HomePage() {
   const { user, firebaseConfigured, loading } = useAuth()
   const [signInNotice, setSignInNotice] = useState<string | null>(null)
+  // Only categories with usable books get a chip; the cached/probed list
+  // refreshes at idle (see fetchAvailableCategories).
+  const [categories, setCategories] = useState<BookCategory[]>(getAvailableCategories)
 
   // Warm Browse/Library/Stats chunks + Browse search data at idle time, so
   // navigating away from the homepage feels instant.
   useEffect(() => {
     scheduleIdlePrefetch()
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    const run = () => {
+      void fetchAvailableCategories().then((available) => {
+        if (!cancelled) setCategories(available)
+      })
+    }
+    const idleId =
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(run, { timeout: 4000 })
+        : window.setTimeout(run, 1500)
+    return () => {
+      cancelled = true
+      if (typeof window.requestIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId)
+      } else {
+        window.clearTimeout(idleId)
+      }
+    }
   }, [])
 
   const handleGoogle = () => {
@@ -213,18 +232,18 @@ export default function HomePage() {
           >
             All
           </Link>
-          {GENRES.map((genre) => (
+          {categories.map((category) => (
             <Link
-              key={genre}
-              to={`/browse?genre=${encodeURIComponent(genre)}`}
-              onMouseEnter={() => prefetchBrowse({ genre })}
-              onFocus={() => prefetchBrowse({ genre })}
+              key={category.id}
+              to={`/browse?genre=${category.id}`}
+              onMouseEnter={() => prefetchBrowse({ genre: category.id })}
+              onFocus={() => prefetchBrowse({ genre: category.id })}
               className={cn(
                 'flex min-h-10 sm:min-h-11 shrink-0 items-center rounded-full border border-subtle bg-surface px-4 text-sm font-medium',
                 'text-secondary transition hover:border-accent hover:text-accent',
               )}
             >
-              {genre}
+              {category.label}
             </Link>
           ))}
         </div>

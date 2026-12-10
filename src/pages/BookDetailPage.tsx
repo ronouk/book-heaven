@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Clock, Download, Pause, Play, Plus, Search, Trash2, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { coverUrl, fetchBook, sourceLabel, type BookDetail, type Chapter } from '../lib/archive'
+import { categoryIdForSubject, coverUrl, fetchBook, sourceLabel, type BookDetail, type Chapter } from '../lib/archive'
 import { formatDuration, formatDurationLong } from '../lib/format'
 import { deleteProgress, isChapterCompleted, useProgress } from '../lib/listening'
 import { syncShelfToServer, useAuth } from '../lib/auth'
@@ -305,7 +305,7 @@ export default function BookDetailPage() {
               {book.subjects.slice(0, 8).map((subject) => (
                 <Link
                   key={subject}
-                  to={`/browse?genre=${encodeURIComponent(subject)}`}
+                  to={`/browse?genre=${encodeURIComponent(categoryIdForSubject(subject) ?? subject)}`}
                   className="flex min-h-9 items-center rounded-full border border-subtle bg-surface px-3 text-xs font-medium text-secondary transition hover:border-accent hover:text-accent"
                 >
                   {subject}

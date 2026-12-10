@@ -1,4 +1,4 @@
-import { fetchBook, getLanguageOptions, searchBooks, waitForSearchIdle, type BookSort, type BookSource, type LanguageCode } from './archive'
+import { fetchBook, getAvailableCategories, getLanguageOptions, searchBooks, waitForSearchIdle, type BookSort, type BookSource, type LanguageCode } from './archive'
 
 /**
  * Idle/intent prefetching: while the user sits on the homepage (or hovers a
@@ -146,6 +146,31 @@ export function prefetchLanguagePages(): void {
   scheduleIdle(() => void warmNext(0))
 }
 
+let genrePrefetchStarted = false
+
+/**
+ * Warms the first three pages of every available category, mirroring
+ * prefetchLanguagePages: the Browse category picker and homepage chips
+ * then open instantly instead of paying a cold multi-stream search.
+ */
+export function prefetchGenrePages(): void {
+  if (genrePrefetchStarted) return
+  genrePrefetchStarted = true
+  const ids = getAvailableCategories().map((category) => category.id)
+  const warmNext = async (index: number): Promise<void> => {
+    const id = ids[index]
+    if (id === undefined) return
+    const params: BrowsePrefetchParams = { genre: id }
+    const key = JSON.stringify({ ...params, pages: 3 })
+    if (!warmedSearches.has(key)) {
+      warmedSearches.add(key)
+      await warmSearch(params, 1, 3)
+    }
+    scheduleIdle(() => void warmNext(index + 1))
+  }
+  scheduleIdle(() => void warmNext(0))
+}
+
 export function prefetchBookDetail(identifier: string): void {
   // fetchBook caches its promise per identifier, so repeat hovers are free.
   void fetchBook(identifier).catch(() => undefined)
@@ -166,6 +191,7 @@ export function scheduleIdlePrefetch(): void {
     // 2–3 here makes "View all" and Browse's LibriVox view instant too.
     prefetchBrowse({ source: 'librivox', sort: 'newest' }, 3)
     prefetchLanguagePages()
+    prefetchGenrePages()
   }
   scheduleIdle(warm)
 }
