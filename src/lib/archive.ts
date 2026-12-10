@@ -209,6 +209,10 @@ export interface BookSummary {
   author: string
   downloads: number
   year: string | null
+  // Publication date as epoch ms (day precision), parsed from IA's date
+  // field at summary build time so cross-stream newest merges never
+  // re-parse strings during sorting. Null when IA records no usable date.
+  publishedAt: number | null
   runtime: string | null
   // Display name (e.g. "German") when IA records one; null when it doesn't.
   language: string | null
@@ -479,6 +483,21 @@ function parseSearchRuntime(value: string | null | undefined): number {
   return parseIaLength(value)
 }
 
+/**
+ * IA dates arrive as "2020-01-15", "2020", or with "??" placeholders;
+ * normalize to epoch ms at day precision (missing parts default to Jan 1)
+ * so newest merges compare numbers, not strings. Null when unparseable.
+ */
+function parsePublishedAt(value: string | null | undefined): number | null {
+  if (!value) return null
+  const match = /^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?/.exec(value.trim())
+  if (!match) return null
+  const year = Number(match[1])
+  const month = match[2] ? Math.min(12, Math.max(1, Number(match[2]))) : 1
+  const day = match[3] ? Math.min(31, Math.max(1, Number(match[3]))) : 1
+  return Date.UTC(year, month - 1, day)
+}
+
 function formatLanguage(value: string | undefined): string | null {
   const trimmed = value?.trim()
   if (!trimmed) return null
@@ -610,6 +629,13 @@ export function waitForSearchIdle(): Promise<void> {
 const sessions = new Map<string, SearchSession>()
 const MAX_SESSIONS = 16
 
+// Runtime-sort pools (pre-direction-sort, post-filter) are shared across
+// both directions and all pages of one filter set; cache the in-flight
+// promise per fetch size so switching direction or paging never refetches
+// the 200-row IA pool.
+const runtimePools = new Map<string, Promise<BookSummary[]>>()
+const MAX_RUNTIME_POOLS = 8
+
 const RAW_ROWS = 48
 
 export async function searchBooks({
@@ -714,6 +740,7 @@ export async function searchBooks({
       author: toStringList(doc.creator).join(', ') || 'Unknown author',
       downloads: doc.downloads ?? 0,
       year: doc.date ? doc.date.slice(0, 4) : null,
+      publishedAt: parsePublishedAt(doc.date),
       runtime: doc.runtime?.trim() ? doc.runtime.trim() : null,
       language: formatLanguage(toStringList(doc.language)[0]),
       // Set from the query stream that produced the doc (see bookStreamDefs);
@@ -790,22 +817,37 @@ export async function searchBooks({
   const runtimeSort = sort === 'runtimeAsc' || sort === 'runtimeDesc'
   if (runtimeSort) {
     const fetchRows = Math.max(200, page * rows)
-    const pools = await Promise.all(
-      bookStreamDefs().map(async (def) => {
-        const raw = await fetchRawPage(withCommon(def.collections), 1, fetchRows, sortMap.popular)
-        // Lookup cap 0: no Open Library author rescue in runtime-sorted
-        // pools (unknown-author items still appear in normal browse).
-        const validated = await validateSummaries(toSummaries(raw.docs), 0, true)
-        return validated.map((b) => ({ ...b, collections: def.knownCollections }))
-      }),
-    )
-    const seenIds = new Set<string>()
-    const merged = pools.flat().filter((b) => {
-      if (seenIds.has(b.identifier)) return false
-      seenIds.add(b.identifier)
-      return true
-    })
-    const sortedPool = [...applyUsableRules(merged)].sort((a, b) => {
+    const poolKey = JSON.stringify({ query: cleaned, genre, source, language, fetchRows })
+    let poolPromise = runtimePools.get(poolKey)
+    if (!poolPromise) {
+      poolPromise = (async () => {
+        const pools = await Promise.all(
+          bookStreamDefs().map(async (def) => {
+            const raw = await fetchRawPage(withCommon(def.collections), 1, fetchRows, sortMap.popular)
+            // Lookup cap 0: no Open Library author rescue in runtime-sorted
+            // pools (unknown-author items still appear in normal browse).
+            const validated = await validateSummaries(toSummaries(raw.docs), 0, true)
+            return validated.map((b) => ({ ...b, collections: def.knownCollections }))
+          }),
+        )
+        const seenIds = new Set<string>()
+        const merged = pools.flat().filter((b) => {
+          if (seenIds.has(b.identifier)) return false
+          seenIds.add(b.identifier)
+          return true
+        })
+        return applyUsableRules(merged)
+      })()
+      runtimePools.set(poolKey, poolPromise)
+      if (runtimePools.size > MAX_RUNTIME_POOLS) {
+        const oldest = runtimePools.keys().next().value
+        if (oldest !== undefined && oldest !== poolKey) runtimePools.delete(oldest)
+      }
+      // A failed pool fetch must not poison the cache for later attempts.
+      poolPromise.catch(() => runtimePools.delete(poolKey))
+    }
+    const pool = await poolPromise
+    const sortedPool = [...pool].sort((a, b) => {
       const ra = parseSearchRuntime(a.runtime)
       const rb = parseSearchRuntime(b.runtime)
       if (ra === 0 || rb === 0) return ra === rb ? b.downloads - a.downloads : ra === 0 ? 1 : -1
@@ -889,7 +931,24 @@ export async function searchBooks({
   const run = async (): Promise<SearchResultPage> => {
     const cached = session.pages.get(page)
     if (cached) return cached
-    const byDownloads = (a: BookSummary, b: BookSummary) => b.downloads - a.downloads
+    // Merge streams in the requested order: IA sorts each stream itself,
+    // but batches land in completion order, so re-sorting the shared queue
+    // by the sort key (downloads as tie-break) is what makes page order
+    // global across streams. Undated items sort last under newest.
+    const bySort = (a: BookSummary, b: BookSummary) => {
+      if (sort === 'newest') {
+        if (a.publishedAt !== b.publishedAt) {
+          if (a.publishedAt === null) return 1
+          if (b.publishedAt === null) return -1
+          return b.publishedAt - a.publishedAt
+        }
+      } else if (sort === 'title') {
+        const ta = a.title.trim().toLowerCase()
+        const tb = b.title.trim().toLowerCase()
+        if (ta !== tb) return ta < tb ? -1 : 1
+      }
+      return b.downloads - a.downloads
+    }
     // Single-flight per stream: a round can resolve while a slow stream is
     // still in flight (its books then land in the queue for the next page),
     // and joining that same promise prevents a second fetch of the same raw
@@ -915,7 +974,7 @@ export async function searchBooks({
           session.seen.add(b.identifier)
           session.queue.push({ ...b, collections: stream.knownCollections })
         }
-        session.queue.sort(byDownloads)
+        session.queue.sort(bySort)
       })().finally(() => {
         stream.inFlight = null
       })
@@ -938,7 +997,7 @@ export async function searchBooks({
       const active = bookStreams.filter((s) => !s.exhausted)
       bookRounds++
       if (active.length === 0) return
-      // The queue is download-sorted across streams, so an early finish must
+      // The queue is sort-ordered across streams, so an early finish must
       // still wait for the downloads-heavy partitions (LibriVox/Gutenberg) —
       // otherwise whichever stream answers first (often the poetry pool's
       // community uploads) becomes the whole page. The poetry partition may

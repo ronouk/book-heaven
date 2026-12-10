@@ -77,6 +77,36 @@ export function prefetchAhead(params: BrowsePrefetchParams, currentPage: number)
   void warmSearch(params, currentPage + 1, currentPage + 2)
 }
 
+const warmedSorts = new Set<string>()
+
+/**
+ * Warms the *other* sort orders for the filter set on screen. Switching
+ * sort is a new filter set with a cold session, and Newest/Alphabetical
+ * pages pay extra metadata-verification rounds for runtime-less items —
+ * measured 4–5s cold. Warming pages 1–2 at idle makes the switch instant;
+ * one runtime direction warms the shared pool for both. Sequential and
+ * quiet-gated via warmSearch, so it never starves the visible search.
+ */
+export function prefetchSorts(params: BrowsePrefetchParams): void {
+  const key = JSON.stringify(params)
+  if (warmedSorts.has(key)) return
+  warmedSorts.add(key)
+  const warm = async (): Promise<void> => {
+    for (const sort of ['newest', 'title'] as BookSort[]) {
+      const sortKey = JSON.stringify({ ...params, sort, pages: 2 })
+      if (warmedSearches.has(sortKey)) continue
+      warmedSearches.add(sortKey)
+      await warmSearch({ ...params, sort }, 1, 2)
+    }
+    const runtimeKey = JSON.stringify({ ...params, sort: 'runtimeAsc', pages: 1 })
+    if (!warmedSearches.has(runtimeKey)) {
+      warmedSearches.add(runtimeKey)
+      await warmSearch({ ...params, sort: 'runtimeAsc' }, 1, 1)
+    }
+  }
+  scheduleIdle(() => void warm())
+}
+
 function scheduleIdle(task: () => void): void {
   if (typeof window.requestIdleCallback === 'function') {
     window.requestIdleCallback(task, { timeout: 4000 })

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { prefetchAhead, prefetchLanguagePages } from '../lib/prefetch'
+import { prefetchAhead, prefetchLanguagePages, prefetchSorts } from '../lib/prefetch'
 import {
   SOURCE_OPTIONS,
   SORT_OPTIONS,
@@ -115,6 +115,9 @@ export default function BrowsePage() {
         setPage(1)
         // Stay two pages ahead: warm pages 2–3 in the background (idle-gated).
         if (result.hasMore) prefetchAhead({ query, genre, source, language, sort }, 1)
+        // Also warm the other sort orders for this filter set, so switching
+        // sort does not restart cold (see prefetchSorts).
+        prefetchSorts({ query, genre, source, language })
       })
       .catch((err: unknown) => {
         if ((err as Error).name !== 'AbortError') {

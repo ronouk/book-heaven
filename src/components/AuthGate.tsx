@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { UserRound } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { startGoogleSignIn, useAuth } from '../lib/auth'
 
 type GateKind = 'stats' | 'library' | 'shelf'
@@ -144,7 +144,14 @@ export function SignInDialog({
 export default function AuthGate({ kind, children }: { kind: GateKind; children: ReactNode }) {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const copy = COPY[kind]
+
+  // A non-'default' location key means the visitor arrived via in-app
+  // navigation, so dismissing the dialog returns to the page they came
+  // from; a direct load/bookmark has no in-app page to return to.
+  const handleClose = () =>
+    location.key !== 'default' ? navigate(-1) : navigate('/', { replace: true })
 
   if (loading) {
     return (
@@ -161,7 +168,7 @@ export default function AuthGate({ kind, children }: { kind: GateKind; children:
           <h1 className="font-serif text-2xl sm:text-3xl font-bold">{copy.heading}</h1>
           <p className="text-secondary">{copy.placeholder}</p>
         </section>
-        <SignInDialog kind={kind} open onClose={() => navigate('/', { replace: true })} />
+        <SignInDialog kind={kind} open onClose={handleClose} />
       </>
     )
   }
