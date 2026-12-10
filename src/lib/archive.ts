@@ -388,6 +388,111 @@ export function coverFallbackUrl(identifier: string): string {
   return `https://covers.openlibrary.org/b/ia/${encodeURIComponent(identifier)}-L.jpg`
 }
 
+function isUnattributedAuthor(author: string): boolean {
+  const lowered = author
+    .trim()
+    .toLowerCase()
+    .replace(/[[\]]/g, '')
+  return (
+    lowered === '' ||
+    lowered === 'n/a' ||
+    lowered === 'none' ||
+    lowered.includes('unknown') ||
+    lowered.includes('various') ||
+    lowered.includes('anonymous') ||
+    lowered.includes('no author')
+  )
+}
+
+/**
+ * The most-downloaded books in the catalogue (IA `downloads desc` over the
+ * same collections as Browse), after the usual usable-book rules and with
+ * unattributed authors removed — powers the homepage Book of the Day.
+ * Three partitioned 100-row requests, merged by downloads; cached per
+ * session (and by the service worker) afterwards, so repeat visits stay
+ * instant.
+ */
+let topDownloadedCache: Promise<BookSummary[]> | null = null
+
+export function fetchTopDownloadedBooks(limit = 100): Promise<BookSummary[]> {
+  topDownloadedCache ??= (async () => {
+    noteSearchStart()
+    try {
+      // Partitioned like Browse, so each book's source is known from its
+      // stream (the IA `collection` field is never fetched — see
+      // bookStreamDefs for why).
+      const streamDefs: Array<{ parts: string[]; knownCollections: string[] }> = [
+        { parts: ['collection:librivoxaudio'], knownCollections: ['librivoxaudio'] },
+        {
+          parts: ['collection:gutenberg', '-collection:librivoxaudio'],
+          knownCollections: ['gutenberg'],
+        },
+        {
+          parts: ['collection:audio_bookspoetry', '-collection:librivoxaudio', '-collection:gutenberg'],
+          knownCollections: ['audio_bookspoetry'],
+        },
+      ]
+      const fetchStream = async (def: (typeof streamDefs)[number]): Promise<BookSummary[]> => {
+        const params = new URLSearchParams({
+          q: [...def.parts, 'mediatype:audio', 'format:MP3'].join(' AND '),
+          rows: '100',
+          output: 'json',
+        })
+        for (const field of ['identifier', 'title', 'creator', 'downloads', 'date', 'runtime', 'language', 'subject']) {
+          params.append('fl[]', field)
+        }
+        params.append('sort[]', 'downloads desc')
+        const res = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, {
+          signal: AbortSignal.timeout(20000),
+        })
+        if (!res.ok) throw new Error(`Archive search failed (${res.status})`)
+        const data = (await res.json()) as { response: { docs: IaSearchDoc[] } }
+        return data.response.docs.map((doc) => ({
+          identifier: doc.identifier,
+          title: doc.title ?? 'Untitled',
+          author: toStringList(doc.creator).join(', ') || 'Unknown author',
+          downloads: doc.downloads ?? 0,
+          year: doc.date ? doc.date.slice(0, 4) : null,
+          publishedAt: parsePublishedAt(doc.date),
+          runtime: doc.runtime?.trim() ? doc.runtime.trim() : null,
+          language: formatLanguage(toStringList(doc.language)[0]),
+          collections: def.knownCollections,
+          subjects: toStringList(doc.subject)
+            .flatMap((s) => s.split(';'))
+            .map((s) => s.trim())
+            .filter(Boolean),
+        }))
+      }
+      const settled = await Promise.allSettled(streamDefs.map(fetchStream))
+      const seenIds = new Set<string>()
+      const summaries = settled
+        .flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+        .filter((b) => {
+          if (seenIds.has(b.identifier)) return false
+          seenIds.add(b.identifier)
+          return true
+        })
+        .sort((a, b) => b.downloads - a.downloads)
+      if (summaries.length === 0) throw new Error('Archive search failed')
+      const usable = summaries.filter(
+        (b) =>
+          !isUnattributedAuthor(b.author) &&
+          b.subjects.length > 0 &&
+          (parseSearchRuntime(b.runtime) === 0 || parseSearchRuntime(b.runtime) >= 600),
+      )
+      const verified = await verifyDurations(usable)
+      return verified.slice(0, limit)
+    } finally {
+      noteSearchEnd()
+    }
+  })()
+  // A failed fetch must not poison the cache for later attempts.
+  topDownloadedCache.catch(() => {
+    topDownloadedCache = null
+  })
+  return topDownloadedCache
+}
+
 /**
  * Tiny concurrency limiter. Open Library 429-throttles bursts, and a fetch
  * timeout starts ticking while the request still waits for a browser

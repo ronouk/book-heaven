@@ -12,6 +12,7 @@ import {
 import { prefetchBrowse, prefetchRoute, scheduleIdlePrefetch } from '../lib/prefetch'
 import { cn } from '../lib/cn'
 import BookCard from '../components/BookCard'
+import BookOfTheDay from '../components/BookOfTheDay'
 import HomeStatsStrip from '../components/HomeStatsStrip'
 
 function Section({
@@ -176,7 +177,8 @@ export default function HomePage() {
 
   return (
     <>
-      <section className="pt-4 pb-2 md:pt-10">
+      <section className="grid gap-8 pt-4 pb-2 md:pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(400px,470px)] lg:items-center lg:gap-10">
+        <div className="min-w-0">
         <h1 className="max-w-2xl font-serif text-3xl sm:text-4xl leading-tight font-bold md:text-5xl">
           Free classics, on your shelf and in your ears.
         </h1>
@@ -218,6 +220,8 @@ export default function HomePage() {
             {signInNotice}
           </p>
         )}
+        </div>
+        <BookOfTheDay />
       </section>
 
       <HomeStatsStrip />

@@ -1,10 +1,17 @@
 import { useMemo, useState } from 'react'
-import { Check, Clock, Play, RotateCcw, Search, Trash2 } from 'lucide-react'
+import { Check, Clock, Download, Play, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatDurationLong } from '../lib/format'
 import { deleteProgress, useAllProgress } from '../lib/listening'
 import { syncShelfToServer } from '../lib/auth'
-import { setShelf, useAllShelves, type ShelfStatus, type StoredBook } from '../lib/localShelves'
+import { deleteAllChapterAudio, getDownloadMeta, useOfflineBooks } from '../lib/offlineAudio'
+import {
+  setShelf,
+  SHELF_LABELS,
+  useAllShelves,
+  type ShelfStatus,
+  type StoredBook,
+} from '../lib/localShelves'
 import { formatDateLong, progressPercent, watchedSeconds } from '../lib/stats'
 import { usePlayer } from '../player/PlayerContext'
 import { cn } from '../lib/cn'
@@ -19,6 +26,39 @@ const TABS: Array<{ status: ShelfStatus; label: string }> = [
 ]
 
 type SortMode = 'recent' | 'title' | 'author'
+
+type LibraryTab = ShelfStatus | 'DOWNLOADS'
+
+interface DownloadItem {
+  identifier: string
+  title: string
+  author: string
+  language: string | null
+  totalChapters: number | null
+  shelfStatus: ShelfStatus | null
+  chapterCount: number
+  totalSize: number
+  lastSavedAt: string | null
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB']
+  let value = bytes
+  let unitIndex = -1
+  do {
+    value /= 1024
+    unitIndex += 1
+  } while (value >= 1024 && unitIndex < units.length - 1)
+  const rounded = value < 10 ? String(Math.round(value * 10) / 10) : String(Math.round(value))
+  return `${rounded} ${units[unitIndex]}`
+}
+
+/** Fallback title for downloads saved before book metadata was recorded. */
+function humanizeIdentifier(identifier: string): string {
+  const words = identifier.replace(/[_-]+/g, ' ').trim()
+  return words ? words.replace(/\b\w/g, (c) => c.toUpperCase()) : identifier
+}
 
 function shelfMeta(book: StoredBook) {
   return {
@@ -35,12 +75,14 @@ function shelfMeta(book: StoredBook) {
 export default function LibraryPage() {
   const shelves = useAllShelves()
   const allProgress = useAllProgress()
+  const offlineBooks = useOfflineBooks()
   const player = usePlayer()
-  const [tab, setTab] = useState<ShelfStatus>('CURRENTLY_READING')
+  const [tab, setTab] = useState<LibraryTab>('CURRENTLY_READING')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortMode>('recent')
   const [playError, setPlayError] = useState<string | null>(null)
   const [pendingRemove, setPendingRemove] = useState<StoredBook | null>(null)
+  const [pendingDeleteDownload, setPendingDeleteDownload] = useState<DownloadItem | null>(null)
 
   const progressById = useMemo(
     () => new Map(allProgress.map((progress) => [progress.identifier, progress])),
@@ -68,6 +110,47 @@ export default function LibraryPage() {
     if (sort === 'author') return [...filtered].sort((a, b) => a.author.localeCompare(b.author) || a.title.localeCompare(b.title))
     return filtered
   }, [shelves, tab, query, sort])
+
+  const shelfById = useMemo(
+    () => new Map(shelves.map((book) => [book.identifier, book])),
+    [shelves],
+  )
+
+  const offlineById = useMemo(
+    () => new Map(offlineBooks.map((book) => [book.identifier, book])),
+    [offlineBooks],
+  )
+
+  const downloadItems = useMemo<DownloadItem[]>(() => {
+    const q = query.trim().toLowerCase()
+    const items = offlineBooks
+      .map((offline) => {
+        const shelf = shelfById.get(offline.identifier)
+        const meta = getDownloadMeta(offline.identifier)
+        return {
+          identifier: offline.identifier,
+          title: shelf?.title ?? meta?.title ?? humanizeIdentifier(offline.identifier),
+          author: shelf?.author ?? meta?.author ?? '',
+          language: shelf?.language ?? meta?.language ?? null,
+          totalChapters: meta?.totalChapters ?? shelf?.totalChapters ?? null,
+          shelfStatus: shelf?.status ?? null,
+          chapterCount: offline.chapterCount,
+          totalSize: offline.totalSize,
+          lastSavedAt: offline.lastSavedAt,
+        }
+      })
+      .filter(
+        (item) =>
+          !q || item.title.toLowerCase().includes(q) || item.author.toLowerCase().includes(q),
+      )
+    if (sort === 'title') return [...items].sort((a, b) => a.title.localeCompare(b.title))
+    if (sort === 'author')
+      return [...items].sort((a, b) => a.author.localeCompare(b.author) || a.title.localeCompare(b.title))
+    return items
+  }, [offlineBooks, shelfById, query, sort])
+
+  const isDownloads = tab === 'DOWNLOADS'
+  const isEmpty = isDownloads ? downloadItems.length === 0 : visible.length === 0
 
   const play = (identifier: string) => {
     setPlayError(null)
@@ -129,6 +212,29 @@ export default function LibraryPage() {
               </span>
             </button>
           ))}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'DOWNLOADS'}
+            onClick={() => setTab('DOWNLOADS')}
+            className={cn(
+              'tabular flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition sm:min-h-11',
+              tab === 'DOWNLOADS'
+                ? 'border-accent bg-accent text-white'
+                : 'border-subtle bg-surface text-secondary hover:text-primary',
+            )}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Downloads
+            <span
+              className={cn(
+                'rounded-full px-1.5 text-xs',
+                tab === 'DOWNLOADS' ? 'bg-white/20' : 'bg-elevated',
+              )}
+            >
+              {offlineBooks.length}
+            </span>
+          </button>
         </div>
 
         <div className="flex gap-2">
@@ -159,19 +265,21 @@ export default function LibraryPage() {
         </div>
       </div>
 
-      {visible.length === 0 ? (
+      {isEmpty ? (
         <div className="mt-8 flex flex-col items-start gap-3 rounded-2xl border border-subtle bg-surface px-5 py-8">
           <h2 className="font-serif text-xl font-bold">
-            {query.trim() ? 'No books match your search' : 'Nothing here yet'}
+            {query.trim() ? 'No books match your search' : isDownloads ? 'No downloads yet' : 'Nothing here yet'}
           </h2>
           <p className="text-sm text-secondary">
             {query.trim()
               ? 'Try a different title or author.'
-              : tab === 'CURRENTLY_READING'
-                ? 'Press play on any book and it will land here automatically.'
-                : tab === 'WANT_TO_READ'
-                  ? 'Add books to Want to Read from their book page.'
-                  : 'Finished books will appear here with their listening time.'}
+              : isDownloads
+                ? 'Download chapters from a book page and they will appear here for offline listening.'
+                : tab === 'CURRENTLY_READING'
+                  ? 'Press play on any book and it will land here automatically.'
+                  : tab === 'WANT_TO_READ'
+                    ? 'Add books to Want to Read from their book page.'
+                    : 'Finished books will appear here with their listening time.'}
           </p>
           {!query.trim() && (
             <Link
@@ -182,12 +290,82 @@ export default function LibraryPage() {
             </Link>
           )}
         </div>
+      ) : isDownloads ? (
+        <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {downloadItems.map((item) => {
+            const downloadedOn = item.lastSavedAt ? formatDateLong(item.lastSavedAt) : null
+            return (
+              <li
+                key={item.identifier}
+                className="flex min-w-0 gap-4 rounded-2xl border border-subtle bg-surface p-4"
+              >
+                <div className="relative w-20 shrink-0 sm:w-24">
+                  <Link to={bookUrl(item.identifier)} className="block overflow-hidden rounded-lg">
+                    <BookCover identifier={item.identifier} title={item.title} author={item.author} />
+                  </Link>
+                  {item.language && (
+                    <span className="absolute top-1 right-1 rounded-full bg-black/55 px-1.5 py-px text-[10px] font-semibold text-white shadow backdrop-blur-sm">
+                      {item.language}
+                    </span>
+                  )}
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <Link to={bookUrl(item.identifier)} className="min-w-0">
+                    <span className="block truncate font-serif text-lg leading-snug font-bold">{item.title}</span>
+                    {item.author && <span className="block truncate text-xs text-secondary">{item.author}</span>}
+                  </Link>
+                  {item.shelfStatus && (
+                    <p className="mt-2">
+                      <span className="inline-flex items-center rounded-full bg-elevated px-2 py-0.5 text-[11px] font-medium text-secondary">
+                        {SHELF_LABELS[item.shelfStatus]}
+                      </span>
+                    </p>
+                  )}
+                  <p className="tabular mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                    <span className="flex items-center gap-1">
+                      <Download className="h-3 w-3" aria-hidden="true" />
+                      {item.chapterCount}
+                      {item.totalChapters ? ` of ${item.totalChapters}` : ''} chapters downloaded
+                    </span>
+                    <span aria-hidden="true">•</span>
+                    <span>{formatBytes(item.totalSize)}</span>
+                    {downloadedOn && (
+                      <>
+                        <span aria-hidden="true">•</span>
+                        <span>Downloaded {downloadedOn}</span>
+                      </>
+                    )}
+                  </p>
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => play(item.identifier)}
+                      className="flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover sm:min-h-11"
+                    >
+                      <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Play
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDeleteDownload(item)}
+                      aria-label={`Delete download of ${item.title}`}
+                      title="Delete download"
+                      className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak sm:h-11 sm:w-11"
+                    >
+                      <Trash2 className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       ) : (
         <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {visible.map((book) => {
             const progress = progressById.get(book.identifier) ?? null
             const percent = progressPercent(progress)
             const listened = watchedSeconds(progress)
+            const downloaded = offlineById.get(book.identifier) ?? null
             return (
               <li
                 key={book.identifier}
@@ -208,6 +386,15 @@ export default function LibraryPage() {
                     <span className="block truncate font-serif text-lg leading-snug font-bold">{book.title}</span>
                     <span className="block truncate text-xs text-secondary">{book.author}</span>
                   </Link>
+
+                  {downloaded && (
+                    <p className="mt-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">
+                        <Download className="h-3 w-3" aria-hidden="true" />
+                        Downloaded • {downloaded.chapterCount} chapter{downloaded.chapterCount === 1 ? '' : 's'}
+                      </span>
+                    </p>
+                  )}
 
                   {book.status === 'CURRENTLY_READING' && formatDateLong(book.updatedAt) && (
                     <p className="tabular mt-3 text-xs text-muted">Started Reading: {formatDateLong(book.updatedAt)}</p>
@@ -313,6 +500,27 @@ export default function LibraryPage() {
           setPendingRemove(null)
         }}
         onClose={() => setPendingRemove(null)}
+      />
+
+      <ConfirmDialog
+        open={pendingDeleteDownload !== null}
+        title="Delete download?"
+        message={
+          pendingDeleteDownload
+            ? `Delete the downloaded chapters of “${pendingDeleteDownload.title}” (${pendingDeleteDownload.chapterCount} chapter${pendingDeleteDownload.chapterCount === 1 ? '' : 's'}, ${formatBytes(pendingDeleteDownload.totalSize)})? The book stays in your library and your progress is kept. This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete download"
+        destructive
+        onConfirm={() => {
+          const item = pendingDeleteDownload
+          setPendingDeleteDownload(null)
+          if (!item) return
+          void deleteAllChapterAudio(item.identifier).catch(() => {
+            setPlayError('Could not delete the download. Try again.')
+          })
+        }}
+        onClose={() => setPendingDeleteDownload(null)}
       />
     </>
   )

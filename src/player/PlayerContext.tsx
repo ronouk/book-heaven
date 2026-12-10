@@ -444,7 +444,12 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
         controller.signal,
       )
       if (controller.signal.aborted) return
-      await saveChapterAudio(forBook.identifier, index, blob)
+      await saveChapterAudio(forBook.identifier, index, blob, {
+        title: forBook.title,
+        author: forBook.author,
+        language: forBook.language,
+        totalChapters: forBook.chapters.length,
+      })
     } catch (err) {
       // A user-cancelled download is not a failure — no error banner.
       if (!controller.signal.aborted && (err as Error).name !== 'AbortError') {
@@ -498,7 +503,12 @@ export default function PlayerProvider({ children }: { children: ReactNode }) {
             controller.signal,
           )
           if (controller.signal.aborted) break
-          await saveChapterAudio(forBook.identifier, i, blob)
+          await saveChapterAudio(forBook.identifier, i, blob, {
+            title: forBook.title,
+            author: forBook.author,
+            language: forBook.language,
+            totalChapters: forBook.chapters.length,
+          })
         } catch (err) {
           if (controller.signal.aborted || (err as Error).name === 'AbortError') break
           setDownloadError('Download failed. Check your connection and try again.')
