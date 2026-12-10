@@ -313,7 +313,7 @@ export default function StatsPage() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectionCard title="Listening — last 365 days">
           <div className="-mx-1 overflow-x-auto px-1 pb-1">
             <div className="w-max" style={{ display: 'grid', gridTemplateRows: 'repeat(7, 10px)', gridAutoFlow: 'column', gap: 3 }}>
@@ -352,7 +352,7 @@ export default function StatsPage() {
           />
         </SectionCard>
 
-        <div className="grid min-w-0 gap-4">
+        <div className="grid grid-cols-1 min-w-0 gap-4">
           <SectionCard title="Top genres">
             <TopList items={topGenres} emptyText="Genres from your library will appear here." />
           </SectionCard>

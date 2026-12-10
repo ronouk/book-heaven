@@ -124,7 +124,7 @@ export default function LibraryPage() {
         </div>
 
         <div className="flex gap-2">
-          <div className="relative flex-1 md:w-56 md:flex-none">
+          <div className="relative min-w-0 flex-1 md:w-56 md:flex-none">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
@@ -175,7 +175,7 @@ export default function LibraryPage() {
           )}
         </div>
       ) : (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+        <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {visible.map((book) => {
             const progress = progressById.get(book.identifier) ?? null
             const percent = progressPercent(progress)
@@ -183,7 +183,7 @@ export default function LibraryPage() {
             return (
               <li
                 key={book.identifier}
-                className="flex gap-4 rounded-2xl border border-subtle bg-surface p-4"
+                className="flex min-w-0 gap-4 rounded-2xl border border-subtle bg-surface p-4"
               >
                 <div className="relative w-20 shrink-0 sm:w-24">
                   <Link to={bookUrl(book.identifier)} className="block overflow-hidden rounded-lg">

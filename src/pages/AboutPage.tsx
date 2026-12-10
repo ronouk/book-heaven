@@ -125,7 +125,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="mt-10 grid gap-4 md:grid-cols-2" aria-label="Features">
+      <section className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Features">
         {FEATURES.map((feature, index) => {
           const accent = FEATURE_ACCENTS[index % FEATURE_ACCENTS.length]
           return (
