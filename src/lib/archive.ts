@@ -408,14 +408,57 @@ function isUnattributedAuthor(author: string): boolean {
  * The most-downloaded books in the catalogue (IA `downloads desc` over the
  * same collections as Browse), after the usual usable-book rules and with
  * unattributed authors removed — powers the homepage Book of the Day.
- * Three partitioned 100-row requests, merged by downloads; cached per
- * session (and by the service worker) afterwards, so repeat visits stay
- * instant.
+ * Three partitioned 100-row requests, merged by downloads. The resulting
+ * pool is persisted for 30 days and served instantly from storage; once a
+ * month it refreshes in the background (download rankings move slowly, so
+ * a monthly check for new entrants is plenty). The network is only waited
+ * on when no list exists yet.
  */
-let topDownloadedCache: Promise<BookSummary[]> | null = null
+const TOP_DOWNLOADED_CACHE_KEY = 'book-heaven:top-downloaded:v1'
+const TOP_DOWNLOADED_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
-export function fetchTopDownloadedBooks(limit = 100): Promise<BookSummary[]> {
-  topDownloadedCache ??= (async () => {
+interface TopDownloadedCache {
+  savedAt: number
+  books: BookSummary[]
+}
+
+function readTopDownloadedCache(): TopDownloadedCache | null {
+  try {
+    const raw = localStorage.getItem(TOP_DOWNLOADED_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as TopDownloadedCache
+    if (
+      typeof parsed.savedAt !== 'number' ||
+      !Array.isArray(parsed.books) ||
+      parsed.books.length === 0 ||
+      !parsed.books.every(
+        (b) => typeof b?.identifier === 'string' && typeof b?.title === 'string' && typeof b?.author === 'string',
+      )
+    ) {
+      return null
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeTopDownloadedCache(books: BookSummary[]): void {
+  try {
+    localStorage.setItem(
+      TOP_DOWNLOADED_CACHE_KEY,
+      JSON.stringify({ savedAt: Date.now(), books } satisfies TopDownloadedCache),
+    )
+  } catch {
+    // Storage unavailable or full; the in-memory cache still applies.
+  }
+}
+
+let topDownloadedCache: Promise<BookSummary[]> | null = null
+let topRefreshInFlight: Promise<BookSummary[]> | null = null
+
+function refreshTopDownloaded(limit: number): Promise<BookSummary[]> {
+  topRefreshInFlight ??= (async () => {
     noteSearchStart()
     try {
       // Partitioned like Browse, so each book's source is known from its
@@ -480,17 +523,55 @@ export function fetchTopDownloadedBooks(limit = 100): Promise<BookSummary[]> {
           b.subjects.length > 0 &&
           (parseSearchRuntime(b.runtime) === 0 || parseSearchRuntime(b.runtime) >= 600),
       )
-      const verified = await verifyDurations(usable)
-      return verified.slice(0, limit)
+      // Verify in download order and stop once the pool is full: verifying
+      // all ~250 usable books first cost seconds of metadata fetches for
+      // books that never make the top 100.
+      const verified: BookSummary[] = []
+      for (let i = 0; i < usable.length && verified.length < limit; i += 48) {
+        verified.push(...(await verifyDurations(usable.slice(i, i + 48))))
+      }
+      const books = verified.slice(0, limit)
+      writeTopDownloadedCache(books)
+      return books
     } finally {
       noteSearchEnd()
     }
+  })().finally(() => {
+    topRefreshInFlight = null
+  })
+  return topRefreshInFlight
+}
+
+export function fetchTopDownloadedBooks(limit = 100): Promise<BookSummary[]> {
+  topDownloadedCache ??= (async () => {
+    const cached = readTopDownloadedCache()
+    if (cached && cached.books.length > 0) {
+      if (Date.now() - cached.savedAt >= TOP_DOWNLOADED_TTL_MS) {
+        // Monthly refresh, off the critical path: the stored list keeps
+        // serving instantly while the new one is fetched at idle time.
+        const runRefresh = () => {
+          void refreshTopDownloaded(limit)
+            .then((fresh) => {
+              topDownloadedCache = Promise.resolve(fresh)
+            })
+            .catch(() => {})
+        }
+        const idleCallback = window.requestIdleCallback?.bind(window)
+        if (idleCallback) {
+          idleCallback(runRefresh, { timeout: 5000 })
+        } else {
+          window.setTimeout(runRefresh, 2000)
+        }
+      }
+      return cached.books
+    }
+    return refreshTopDownloaded(limit)
   })()
   // A failed fetch must not poison the cache for later attempts.
   topDownloadedCache.catch(() => {
     topDownloadedCache = null
   })
-  return topDownloadedCache
+  return topDownloadedCache.then((books) => books.slice(0, limit))
 }
 
 /**
