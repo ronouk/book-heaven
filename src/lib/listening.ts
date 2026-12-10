@@ -63,6 +63,14 @@ export function saveProgress(progress: BookProgress) {
   window.dispatchEvent(new Event(PROGRESS_CHANGED_EVENT))
 }
 
+export function deleteProgress(identifier: string) {
+  const all = readJson<ProgressMap>(PROGRESS_KEY)
+  if (!(identifier in all)) return
+  delete all[identifier]
+  writeJson(PROGRESS_KEY, all)
+  window.dispatchEvent(new Event(PROGRESS_CHANGED_EVENT))
+}
+
 export function addListenedSeconds(seconds: number, dateKey = localDateKey()) {
   if (!Number.isFinite(seconds) || seconds <= 0) return
   const logs = readJson<LogMap>(LOGS_KEY)

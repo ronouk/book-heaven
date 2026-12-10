@@ -139,9 +139,12 @@ cp /var/lib/bookheaven/prod.db ~/bookheaven-backup-$(date +%F).db
   directory not owned by `bookheaven`.
 - **502 from Nginx:** app down (`pm2 status`), or port 4000 taken. The app
   binds `127.0.0.1` only — external scans can't reach it directly, by design.
-- **CORS errors in the browser:** `CLIENT_ORIGIN` must be exactly
-  `https://ronouk.github.io` in all three places above; then redeploy this
-  server *and* re-run the Pages workflow.
+- **CORS errors in the browser:** `CLIENT_ORIGIN` is a comma-separated list
+  of allowed origins (`https://ronouk.github.io` in production, plus
+  `https://localhost:5173` if you test a local frontend against this host)
+  and must be in sync in all three places above (`deploy.sh`,
+  `ecosystem.config.cjs`, `server/.env`); then redeploy this server *and*
+  re-run the Pages workflow.
 - **Certbot fails:** DNS must resolve to this VPS first (step 1); ports 80/443
   must be open (runbook step 2 allows `Nginx Full` in ufw if active; also
   check any cloud firewall panel).

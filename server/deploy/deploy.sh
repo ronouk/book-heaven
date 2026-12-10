@@ -7,7 +7,7 @@ set -euo pipefail
 
 # --- Edit these for your environment ---------------------------------------
 DOMAIN="bookheaven-server.innoviaedge.com"
-CLIENT_ORIGIN="https://ronouk.github.io"   # the static frontend origin
+CLIENT_ORIGIN="https://ronouk.github.io,https://localhost:5173,http://localhost:5173"   # frontend origin(s), comma-separated; localhost entries let a local frontend test against this host
 FIREBASE_PROJECT_ID="book-heaven-3d973"     # Firebase projectId (web config)
 REPO_URL="https://github.com/ronouk/book-heaven.git"
 APP_DIR="/opt/bookheaven"                   # repo clone lives here

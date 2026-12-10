@@ -3,7 +3,7 @@ import { Check, ChevronDown, Clock, Download, Pause, Play, Plus, Search, Trash2,
 import { Link, useParams } from 'react-router-dom'
 import { coverUrl, fetchBook, sourceLabel, type BookDetail, type Chapter } from '../lib/archive'
 import { formatDuration, formatDurationLong } from '../lib/format'
-import { isChapterCompleted, useProgress } from '../lib/listening'
+import { deleteProgress, isChapterCompleted, useProgress } from '../lib/listening'
 import { syncShelfToServer, useAuth } from '../lib/auth'
 import { setShelf, useShelf, type ShelfStatus } from '../lib/localShelves'
 import { useOfflineChapter, useOfflineCount } from '../lib/offlineAudio'
@@ -130,6 +130,7 @@ export default function BookDetailPage() {
   const descRef = useRef<HTMLParagraphElement | null>(null)
   const [pendingShelf, setPendingShelf] = useState('')
   const [shelfSignInOpen, setShelfSignInOpen] = useState(false)
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
   const { user, loading: authLoading } = useAuth()
   const [chapterQuery, setChapterQuery] = useState('')
   const shelf = useShelf(identifier)
@@ -219,7 +220,15 @@ export default function BookDetailPage() {
       totalChapters: book.chapters.length,
     }
     const status = value === '' ? null : (value as ShelfStatus)
-    setShelf(meta, status)
+    if (status === null) {
+      // Removal wipes the book's progress and stats too. Stop playback first:
+      // stop() flushes progress (and may re-shelf), so deletion must run after it.
+      if (player.book?.identifier === book.identifier) player.stop()
+      setShelf(meta, null)
+      deleteProgress(book.identifier)
+    } else {
+      setShelf(meta, status)
+    }
     void syncShelfToServer(meta, status)
   }
 
@@ -344,7 +353,7 @@ export default function BookDetailPage() {
               <button
                 type="button"
                 disabled={!shelfDirty}
-                onClick={() => onShelfChange(pendingShelf)}
+                onClick={() => (removingShelf ? setRemoveConfirmOpen(true) : onShelfChange(pendingShelf))}
                 aria-label={
                   removingShelf ? 'Remove from my library' : currentShelfValue ? 'Update bookshelf' : 'Add to my bookshelf'
                 }
@@ -543,6 +552,22 @@ export default function BookDetailPage() {
       </section>
 
       <SignInDialog kind="shelf" open={shelfSignInOpen} onClose={() => setShelfSignInOpen(false)} />
+
+      <ConfirmDialog
+        open={removeConfirmOpen}
+        title="Remove from library?"
+        message={`Remove “${book.title}” from your library? Its listening progress and stats will also be removed. This cannot be undone.`}
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => {
+          setRemoveConfirmOpen(false)
+          onShelfChange('')
+        }}
+        onClose={() => {
+          setRemoveConfirmOpen(false)
+          setPendingShelf(currentShelfValue)
+        }}
+      />
     </>
   )
 }

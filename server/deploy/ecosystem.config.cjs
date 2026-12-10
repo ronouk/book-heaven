@@ -24,7 +24,7 @@ module.exports = {
         PORT: '4000',
         DATABASE_URL: 'file:/var/lib/bookheaven/prod.db',
         FIREBASE_PROJECT_ID: 'book-heaven-3d973',
-        CLIENT_ORIGIN: 'https://ronouk.github.io',
+        CLIENT_ORIGIN: 'https://ronouk.github.io,https://localhost:5173,http://localhost:5173',
       },
     },
   ],

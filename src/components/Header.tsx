@@ -157,7 +157,7 @@ export default function Header() {
               {userMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute top-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl border border-subtle bg-surface p-4 shadow-xl"
+                  className="absolute top-[calc(100%+8px)] right-0 z-50 w-[268px] max-w-[calc(100vw-2rem)] rounded-2xl border border-subtle bg-surface p-4 shadow-xl"
                 >
                   <p className="truncate text-sm font-semibold">{user.name ?? 'Book Heaven member'}</p>
                   {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
@@ -201,7 +201,7 @@ export default function Header() {
               {userMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute top-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl border border-subtle bg-surface p-4 shadow-xl"
+                  className="absolute top-[calc(100%+8px)] right-0 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-subtle bg-surface p-4 shadow-xl"
                 >
                   <p className="text-sm font-semibold">Browsing as guest</p>
                   <p className="mt-1 text-xs text-muted">

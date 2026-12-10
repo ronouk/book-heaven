@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Check, Clock, Play, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatDurationLong } from '../lib/format'
-import { useAllProgress } from '../lib/listening'
+import { deleteProgress, useAllProgress } from '../lib/listening'
 import { syncShelfToServer } from '../lib/auth'
 import { setShelf, useAllShelves, type ShelfStatus, type StoredBook } from '../lib/localShelves'
 import { formatDateLong, progressPercent, watchedSeconds } from '../lib/stats'
@@ -78,7 +78,15 @@ export default function LibraryPage() {
 
   const updateShelf = (book: StoredBook, status: ShelfStatus | null) => {
     const meta = shelfMeta(book)
-    setShelf(meta, status)
+    if (status === null) {
+      // Removal wipes the book's progress and stats too. Stop playback first:
+      // stop() flushes progress (and may re-shelf), so deletion must run after it.
+      if (player.book?.identifier === book.identifier) player.stop()
+      setShelf(meta, null)
+      deleteProgress(book.identifier)
+    } else {
+      setShelf(meta, status)
+    }
     void syncShelfToServer(meta, status)
   }
 
@@ -201,6 +209,10 @@ export default function LibraryPage() {
                     <span className="block truncate text-xs text-secondary">{book.author}</span>
                   </Link>
 
+                  {book.status === 'CURRENTLY_READING' && formatDateLong(book.updatedAt) && (
+                    <p className="tabular mt-3 text-xs text-muted">Started Reading: {formatDateLong(book.updatedAt)}</p>
+                  )}
+
                   {book.status === 'CURRENTLY_READING' && progress && (
                     <div className="mt-3">
                       <div
@@ -221,7 +233,7 @@ export default function LibraryPage() {
 
                   {book.status === 'FINISHED_READING' && (
                     <p className="tabular mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                      <span>Finished {formatDateLong(book.updatedAt)}</span>
+                      <span>Finished Reading: {formatDateLong(book.updatedAt)}</span>
                       {listened > 0 && (
                         <>
                           <span aria-hidden="true">•</span>
@@ -293,7 +305,7 @@ export default function LibraryPage() {
       <ConfirmDialog
         open={pendingRemove !== null}
         title="Remove from library?"
-        message={pendingRemove ? `Remove “${pendingRemove.title}” from your library? Your listening progress and statistics stay saved.` : ''}
+        message={pendingRemove ? `Remove “${pendingRemove.title}” from your library? Its listening progress and stats will also be removed. This cannot be undone.` : ''}
         confirmLabel="Remove"
         destructive
         onConfirm={() => {

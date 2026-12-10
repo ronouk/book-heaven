@@ -21,8 +21,8 @@ import {
 } from '../lib/stats'
 import { cn } from '../lib/cn'
 
-const DAILY_OPTIONS = [15, 30, 45, 60]
-const YEARLY_OPTIONS = [12, 24, 52]
+const DAILY_OPTIONS = [15, 30, 45, 60, 120]
+const YEARLY_OPTIONS = [3, 6, 12, 24, 52]
 
 function KpiCard({
   icon,
