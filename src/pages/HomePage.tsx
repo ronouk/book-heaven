@@ -63,7 +63,7 @@ function Section({
           to={viewAllTo}
           onMouseEnter={onViewAllIntent}
           onFocus={onViewAllIntent}
-          className="btn-light flex min-h-10 sm:min-h-11 shrink-0 items-center gap-1 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
+          className="btn-light -mr-3 flex min-h-10 sm:min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
         >
           View all <ArrowRight className="h-4 w-4" />
         </Link>

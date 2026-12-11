@@ -454,7 +454,7 @@ export default function BookDetailPage() {
                   type="button"
                   onClick={() => setExpanded((v) => !v)}
                   aria-expanded={expanded}
-                  className="btn-light mt-1 flex min-h-10 sm:min-h-11 items-center gap-1 text-sm font-medium text-accent"
+                  className="btn-light -ml-3 mt-1 flex min-h-10 sm:min-h-11 items-center gap-1 rounded-full px-3 text-sm font-medium text-accent"
                 >
                   {expanded ? 'Show less' : 'Show more'}
                   <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
@@ -533,7 +533,7 @@ export default function BookDetailPage() {
                   type="button"
                   onClick={() => player.playChapter(book, chapter.index)}
                   aria-label={`Play chapter ${chapter.index + 1}: ${chapter.title}`}
-                  className="btn-light flex min-h-10 sm:min-h-11 min-w-0 flex-1 items-center text-left"
+                  className="btn-light btn-light-flat flex min-h-10 sm:min-h-11 min-w-0 flex-1 items-center rounded-xl text-left"
                 >
                   <span className={cn('truncate text-sm', isActive ? 'font-semibold text-primary' : 'text-primary')} title={chapter.title}>
                     {chapter.title}

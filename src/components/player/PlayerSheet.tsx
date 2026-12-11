@@ -74,7 +74,7 @@ function QueueRow({
       onClick={onSelect}
       aria-current={active ? 'true' : undefined}
       className={cn(
-        'btn-light flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-elevated',
+        'btn-light btn-light-flat flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-elevated',
         active && 'bg-elevated',
       )}
     >

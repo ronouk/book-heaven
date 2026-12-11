@@ -60,7 +60,7 @@ export default function MiniPlayer() {
           <button
             type="button"
             onClick={() => player.setExpanded(true)}
-            className="btn-light flex min-h-10 sm:min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
+            className="btn-light btn-light-flat flex min-h-10 sm:min-h-11 min-w-0 flex-1 flex-col justify-center rounded-xl text-left"
           >
             <span className="truncate text-sm font-semibold text-primary">{book.title}</span>
             <span className="truncate text-xs text-muted">

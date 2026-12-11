@@ -302,6 +302,13 @@ select:disabled {
     box-shadow: 0 10px 24px -10px rgb(34 197 94 / 0.5);
   }
 
+  /* Full-width rows: keep the sheen sweep, drop lift/glow — a rectangular
+     shadow around an edge-to-edge row reads as a glitch, not a highlight. */
+  .btn-light-flat:not(:disabled):hover {
+    transform: none;
+    box-shadow: none;
+  }
+
   .btn-light:not(:disabled):hover::after {
     transform: translateX(130%);
   }
