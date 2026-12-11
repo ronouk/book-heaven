@@ -246,7 +246,7 @@ export default function LibraryPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search my library…"
               aria-label="Search my library"
-              className="h-11 w-full rounded-full border border-subtle bg-surface pr-3 pl-9 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+              className="h-10 w-full rounded-full border border-subtle bg-surface pr-3 pl-9 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none sm:h-11 [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
           <Select

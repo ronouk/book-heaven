@@ -63,13 +63,13 @@ export default function BookOfTheDay() {
   const showPause = isCurrent && player.isPlaying
 
   return (
-    <section aria-label="Book of the day" className="w-full">
+    <section aria-label="Book of the day" className="w-full min-w-0">
       <div className="rounded-2xl border border-subtle bg-surface p-4 sm:p-5">
         <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-accent uppercase">
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           Book of the Day
         </p>
-        <div className="mt-4 flex gap-4">
+        <div className="mt-4 flex min-w-0 gap-4">
           <Link
             to={href}
             onMouseEnter={() => {
