@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { prefetchAhead, prefetchGenrePages, prefetchLanguagePages, prefetchSorts } from '../lib/prefetch'
 import {
+  CATALOGUE_PAGE_SIZE,
   SOURCE_OPTIONS,
   SORT_OPTIONS,
   categoryIdForGenreParam,
@@ -23,7 +24,7 @@ import BookCard from '../components/BookCard'
 import { BookGridSkeleton } from '../components/Skeletons'
 import Select from '../components/Select'
 
-const ROWS = 24
+const ROWS = CATALOGUE_PAGE_SIZE
 
 export default function BrowsePage() {
   const [params, setParams] = useSearchParams()
@@ -280,7 +281,7 @@ export default function BrowsePage() {
 
       <div className="mt-6">
         {loading ? (
-          <BookGridSkeleton />
+          <BookGridSkeleton count={ROWS / 2} />
         ) : error && books.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-xl border border-subtle bg-surface px-4 py-8" role="alert">
             <p className="text-secondary">{error}</p>
@@ -312,7 +313,7 @@ export default function BrowsePage() {
               ))}
             </div>
 
-            {loadingMore && <BookGridSkeleton count={12} />}
+            {loadingMore && <BookGridSkeleton count={ROWS / 2} />}
 
             <div ref={sentinelRef} aria-hidden="true" className="h-px" />
 

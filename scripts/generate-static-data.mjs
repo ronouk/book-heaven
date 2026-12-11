@@ -329,14 +329,14 @@ async function generateTopDownloaded() {
 
 async function generateHomeTrending() {
   // Accumulate up to 3 raw pages per stream, then merge by downloads and
-  // verify in order until 24 verified — mirrors the browse session queue.
+  // verify in order until 30 verified — mirrors the browse session queue.
   let candidates = []
   for (let page = 1; page <= 3; page++) {
     candidates = dedupeById([...candidates, ...(await fetchStreamsPage(ALL_STREAMS, page, 48, 'downloads desc'))])
     if (candidates.filter(browseUsable).length >= 72) break
   }
   candidates.sort((a, b) => b.downloads - a.downloads)
-  return verifyUntil(candidates.filter(browseUsable), 24)
+  return verifyUntil(candidates.filter(browseUsable), 30)
 }
 
 async function generateHomeLibrivoxNewest() {
@@ -353,7 +353,7 @@ async function generateHomeLibrivoxNewest() {
     }
     return b.downloads - a.downloads
   })
-  return verifyUntil(candidates.filter(browseUsable), 24)
+  return verifyUntil(candidates.filter(browseUsable), 30)
 }
 
 async function generateLanguages() {
@@ -404,8 +404,8 @@ async function generateCategories() {
 
 const FILES = [
   { name: 'top-downloaded.json', generate: generateTopDownloaded, min: 50 },
-  { name: 'home-trending.json', generate: generateHomeTrending, min: 12 },
-  { name: 'home-librivox-newest.json', generate: generateHomeLibrivoxNewest, min: 12 },
+  { name: 'home-trending.json', generate: generateHomeTrending, min: 15 },
+  { name: 'home-librivox-newest.json', generate: generateHomeLibrivoxNewest, min: 15 },
   { name: 'languages.json', generate: generateLanguages, min: 1 },
   { name: 'categories.json', generate: generateCategories, min: 1 },
 ]

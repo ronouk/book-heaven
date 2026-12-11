@@ -661,6 +661,11 @@ const MAX_RUNTIME_POOLS = 8
 
 const RAW_ROWS = 48
 
+// Display page size shared by Browse, the homepage grids (which show half
+// before "Show more"), and preload warming, so cached pages always match
+// what the grids render. 30 fills the last row at 2/3/5/6-column widths.
+export const CATALOGUE_PAGE_SIZE = 30
+
 export async function searchBooks({
   query = '',
   genre = null,
@@ -668,7 +673,7 @@ export async function searchBooks({
   language = 'all',
   sort = 'popular',
   page = 1,
-  rows = 24,
+  rows = CATALOGUE_PAGE_SIZE,
   signal,
 }: SearchParams): Promise<SearchResultPage> {
   // Books only: format:MP3 excludes audioless items, and browsing is

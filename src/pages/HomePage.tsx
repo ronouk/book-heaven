@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { startGoogleSignIn, useAuth } from '../lib/auth'
 import {
+  CATALOGUE_PAGE_SIZE,
   fetchAvailableCategories,
   getAvailableCategories,
   HOME_LIBRIVOX_NEWEST_BOOKS,
@@ -46,8 +47,8 @@ function Section({
   )
 }
 
-const GRID_INITIAL_COUNT = 8
-const GRID_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4'
+const GRID_INITIAL_COUNT = 15
+const GRID_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
 
 function BookGrid({
   loader,
@@ -112,7 +113,7 @@ function BookGrid({
     )
   }
 
-  const visible = expanded ? books : books.slice(0, GRID_INITIAL_COUNT)
+  const visible = expanded ? books.slice(0, CATALOGUE_PAGE_SIZE) : books.slice(0, GRID_INITIAL_COUNT)
 
   return (
     <div>
@@ -263,7 +264,7 @@ export default function HomePage() {
       <Section title="Trending Classics" viewAllTo="/browse" onViewAllIntent={() => prefetchBrowse()}>
         <BookGrid
           initialBooks={HOME_TRENDING_BOOKS}
-          loader={(signal) => searchBooks({ sort: 'popular', rows: 24, signal }).then((r) => r.books)}
+          loader={(signal) => searchBooks({ sort: 'popular', rows: CATALOGUE_PAGE_SIZE, signal }).then((r) => r.books)}
         />
       </Section>
 
@@ -275,7 +276,7 @@ export default function HomePage() {
         <BookGrid
           initialBooks={HOME_LIBRIVOX_NEWEST_BOOKS}
           loader={(signal) =>
-            searchBooks({ source: 'librivox', sort: 'newest', rows: 24, signal }).then((r) => r.books)
+            searchBooks({ source: 'librivox', sort: 'newest', rows: CATALOGUE_PAGE_SIZE, signal }).then((r) => r.books)
           }
         />
       </Section>

@@ -1,4 +1,4 @@
-import { fetchBook, getAvailableCategories, getLanguageOptions, searchBooks, waitForSearchIdle, type BookSort, type BookSource, type LanguageCode } from './archive'
+import { CATALOGUE_PAGE_SIZE, fetchBook, getAvailableCategories, getLanguageOptions, searchBooks, waitForSearchIdle, type BookSort, type BookSource, type LanguageCode } from './archive'
 
 /**
  * Idle/intent prefetching: while the user sits on the homepage (or hovers a
@@ -62,7 +62,7 @@ async function warmSearch(params: BrowsePrefetchParams, fromPage: number, toPage
     // Never warm over the top of a search the user is waiting on.
     await waitForSearchIdle()
     try {
-      await searchBooks({ ...params, page, rows: 24 })
+      await searchBooks({ ...params, page, rows: CATALOGUE_PAGE_SIZE })
     } catch {
       return
     }
@@ -135,7 +135,7 @@ let languagePrefetchStarted = false
 /**
  * Warms the first three pages of every language filter, one language per
  * idle slot and strictly sequential. Selecting a language cold is slow —
- * small pools need several IA pages plus runtime checks before 24 usable
+ * small pools need several IA pages plus runtime checks before 30 usable
  * books surface — so the list is warmed in the background and the pick,
  * plus its first scroll-loads, become instant.
  * Sequential idle slots keep this from starving the page's own searches for
