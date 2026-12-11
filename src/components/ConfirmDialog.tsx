@@ -62,7 +62,7 @@ export default function ConfirmDialog({
             type="button"
             autoFocus
             onClick={onClose}
-            className="flex min-h-10 sm:min-h-12 flex-1 items-center justify-center rounded-full border border-subtle bg-surface px-4 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="flex min-h-10 sm:min-h-11 md:min-h-12 flex-1 items-center justify-center rounded-full border border-subtle bg-surface px-4 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             Cancel
           </button>
@@ -70,7 +70,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             className={cn(
-              'flex min-h-10 sm:min-h-12 flex-1 items-center justify-center rounded-full px-4 text-sm font-semibold transition',
+              'flex min-h-10 sm:min-h-11 md:min-h-12 flex-1 items-center justify-center rounded-full px-4 text-sm font-semibold transition',
               destructive
                 ? 'bg-streak text-black hover:opacity-90'
                 : 'bg-accent text-white hover:bg-accent-hover',

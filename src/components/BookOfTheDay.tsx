@@ -101,7 +101,7 @@ export default function BookOfTheDay() {
               {book.title}
             </Link>
             <p className="mt-1 truncate text-sm text-secondary">{book.author}</p>
-            <p className="tabular mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+            <p className="tabular mt-2 flex flex-wrap items-center gap-2 text-[0.6875rem] text-muted">
               <span className="rounded-full border border-subtle px-1.5 py-0.5 font-medium">{sourceLabel(book)}</span>
               {book.language && (
                 <span className="rounded-full border border-subtle px-1.5 py-0.5 font-medium">{book.language}</span>

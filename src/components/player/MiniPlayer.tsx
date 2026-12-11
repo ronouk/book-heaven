@@ -24,7 +24,7 @@ function SkipButton({
       className="relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
     >
       <Icon className="h-6 w-6" />
-      <span className="tabular absolute inset-0 flex items-center justify-center text-[8px] leading-none font-bold">
+      <span className="tabular absolute inset-0 flex items-center justify-center text-[0.5rem] leading-none font-bold">
         {seconds}
       </span>
     </button>

@@ -182,7 +182,7 @@ export default function BookDetailPage() {
         <p className="text-secondary">This title is no longer available in the catalog.</p>
         <Link
           to="/browse"
-          className="flex min-h-10 sm:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+          className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
         >
           Browse Catalog
         </Link>
@@ -199,7 +199,7 @@ export default function BookDetailPage() {
           <button
             type="button"
             onClick={() => setRetryNonce((n) => n + 1)}
-            className="min-h-10 sm:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            className="min-h-10 sm:min-h-11 md:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
           >
             Try again
           </button>
@@ -379,7 +379,7 @@ export default function BookDetailPage() {
             <button
               type="button"
               onClick={() => (isCurrentBook ? player.toggle() : player.playBook(book))}
-              className="flex min-h-10 sm:min-h-12 items-center gap-2 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center gap-2 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               {isCurrentBook && player.isPlaying ? (
                 <Pause className="h-5 w-5 fill-current" />
@@ -405,7 +405,7 @@ export default function BookDetailPage() {
                   ? `Downloading ${activeDownloadPercent}% — tap to cancel`
                   : 'Save the full audiobook on this device for offline listening in the app'
               }
-              className="relative flex min-h-10 sm:min-h-12 items-center overflow-hidden rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
+              className="relative flex min-h-10 sm:min-h-11 md:min-h-12 items-center overflow-hidden rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
             >
               {activeDownload && (
                 <span

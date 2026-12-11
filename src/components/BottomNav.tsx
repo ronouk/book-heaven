@@ -41,7 +41,7 @@ export default function BottomNav() {
             onFocus={() => warmTab(to)}
             className={({ isActive }) =>
               cn(
-                'menu-glow menu-glow-inset flex min-h-10 sm:min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition',
+                'menu-glow menu-glow-inset flex min-h-10 sm:min-h-11 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-medium transition',
                 isActive ? 'text-accent' : 'text-muted hover:text-primary',
               )
             }

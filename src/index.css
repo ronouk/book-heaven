@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* Fluid base size: Tailwind spacing/type are rem-based, so this scales every
+   font, padding, and button height gradually with viewport width instead of
+   jumping at breakpoints. Full size (16px) from ~667px up; 14.5px floor on
+   the smallest phones. Layout breakpoints (px media queries) are unaffected. */
+html {
+  font-size: clamp(14.5px, calc(13px + 0.45vw), 16px);
+}
+
 :root {
   color-scheme: light;
   --bg-canvas: #f8fafc;

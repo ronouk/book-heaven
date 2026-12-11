@@ -106,19 +106,19 @@ export default function AboutPage() {
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
             to="/browse"
-            className="flex min-h-10 sm:min-h-12 items-center gap-1.5 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center gap-1.5 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
           >
             Browse the catalog <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
             to="/library"
-            className="flex min-h-10 sm:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             My Library
           </Link>
           <Link
             to="/stats"
-            className="flex min-h-10 sm:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             Statistics
           </Link>

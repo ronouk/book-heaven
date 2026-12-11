@@ -190,7 +190,7 @@ export default function LibraryPage() {
         </p>
       )}
 
-      <div className="mt-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="mt-6 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Library shelves">
           {TABS.map(({ status, label }) => (
             <button
@@ -237,8 +237,8 @@ export default function LibraryPage() {
           </button>
         </div>
 
-        <div className="flex gap-2">
-          <div className="relative min-w-0 flex-1 md:w-56 md:flex-none">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative min-w-0 max-w-xl flex-1 xl:w-56 xl:max-w-none xl:flex-none">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
@@ -260,7 +260,7 @@ export default function LibraryPage() {
               { value: 'author', label: 'Author A–Z' },
             ]}
             align="right"
-            className="shrink-0"
+            className="shrink-0 self-start sm:self-auto"
           />
         </div>
       </div>
@@ -284,7 +284,7 @@ export default function LibraryPage() {
           {!query.trim() && (
             <Link
               to="/browse"
-              className="flex min-h-10 sm:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Browse Catalog
             </Link>
@@ -304,19 +304,19 @@ export default function LibraryPage() {
                     <BookCover identifier={item.identifier} title={item.title} author={item.author} />
                   </Link>
                   {item.language && (
-                    <span className="absolute top-1 right-1 rounded-full bg-black/55 px-1.5 py-px text-[10px] font-semibold text-white shadow backdrop-blur-sm">
+                    <span className="absolute top-1 right-1 rounded-full bg-black/55 px-1.5 py-px text-[0.625rem] font-semibold text-white shadow backdrop-blur-sm">
                       {item.language}
                     </span>
                   )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <Link to={bookUrl(item.identifier)} className="min-w-0">
-                    <span className="block truncate font-serif text-lg leading-snug font-bold">{item.title}</span>
+                    <span className="block truncate font-serif text-base leading-snug font-bold sm:text-lg">{item.title}</span>
                     {item.author && <span className="block truncate text-xs text-secondary">{item.author}</span>}
                   </Link>
                   {item.shelfStatus && (
                     <p className="mt-2">
-                      <span className="inline-flex items-center rounded-full bg-elevated px-2 py-0.5 text-[11px] font-medium text-secondary">
+                      <span className="inline-flex items-center rounded-full bg-elevated px-2 py-0.5 text-[0.6875rem] font-medium text-secondary">
                         {SHELF_LABELS[item.shelfStatus]}
                       </span>
                     </p>
@@ -376,20 +376,20 @@ export default function LibraryPage() {
                     <BookCover identifier={book.identifier} title={book.title} author={book.author} />
                   </Link>
                   {book.language && (
-                    <span className="absolute top-1 right-1 rounded-full bg-black/55 px-1.5 py-px text-[10px] font-semibold text-white shadow backdrop-blur-sm">
+                    <span className="absolute top-1 right-1 rounded-full bg-black/55 px-1.5 py-px text-[0.625rem] font-semibold text-white shadow backdrop-blur-sm">
                       {book.language}
                     </span>
                   )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <Link to={bookUrl(book.identifier)} className="min-w-0">
-                    <span className="block truncate font-serif text-lg leading-snug font-bold">{book.title}</span>
+                    <span className="block truncate font-serif text-base leading-snug font-bold sm:text-lg">{book.title}</span>
                     <span className="block truncate text-xs text-secondary">{book.author}</span>
                   </Link>
 
                   {downloaded && (
                     <p className="mt-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-accent">
                         <Download className="h-3 w-3" aria-hidden="true" />
                         Downloaded • {downloaded.chapterCount} chapter{downloaded.chapterCount === 1 ? '' : 's'}
                       </span>

@@ -70,17 +70,17 @@ function VerticalBars({
         {data.map((d) => (
           <div key={d.label} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1" title={d.tooltip}>
             {d.value === max && max > 0 && (
-              <span className="tabular text-[10px] font-semibold text-secondary">{d.value}</span>
+              <span className="tabular text-[0.625rem] font-semibold text-secondary">{d.value}</span>
             )}
             <div
               className="w-full max-w-8 rounded-t bg-accent"
               style={{ height: `${max > 0 ? Math.max(6, (d.value / max) * 104) : 4}px`, opacity: d.value === 0 ? 0.25 : 1 }}
             />
-            <span className="tabular truncate text-[10px] text-muted">{d.label}</span>
+            <span className="tabular truncate text-[0.625rem] text-muted">{d.label}</span>
           </div>
         ))}
       </div>
-      <p className="tabular mt-1 text-right text-[11px] text-muted">max {max} {unit}</p>
+      <p className="tabular mt-1 text-right text-[0.6875rem] text-muted">max {max} {unit}</p>
     </div>
   )
 }
@@ -203,7 +203,7 @@ function GoalModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               }
             })
           }}
-          className="mt-7 flex min-h-10 sm:min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+          className="mt-7 flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
         >
           Save goals
         </button>
@@ -263,7 +263,7 @@ export default function StatsPage() {
           <p className="text-sm text-secondary">Play any free audiobook and your streak, charts, and heatmap will build up here.</p>
           <Link
             to="/browse"
-            className="flex min-h-10 sm:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
           >
             Browse Catalog
           </Link>
@@ -328,7 +328,7 @@ export default function StatsPage() {
               ))}
             </div>
           </div>
-          <div className="tabular mt-3 flex items-center justify-end gap-1.5 text-[11px] text-muted">
+          <div className="tabular mt-3 flex items-center justify-end gap-1.5 text-[0.6875rem] text-muted">
             <span>Less</span>
             <span className="h-[10px] w-[10px] rounded-[3px] bg-elevated" />
             <span className="h-[10px] w-[10px] rounded-[3px] bg-accent/30" />

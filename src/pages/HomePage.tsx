@@ -199,7 +199,7 @@ export default function HomePage() {
               to="/library"
               onMouseEnter={() => prefetchRoute('library')}
               onFocus={() => prefetchRoute('library')}
-              className="flex min-h-10 sm:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Go to My Library
             </Link>
@@ -208,7 +208,7 @@ export default function HomePage() {
               type="button"
               onClick={handleGoogle}
               title="Sign in with Google"
-              className="min-h-10 sm:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="min-h-10 sm:min-h-11 md:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Sign in with Google
             </button>
@@ -217,7 +217,7 @@ export default function HomePage() {
             to="/browse"
             onMouseEnter={() => prefetchBrowse()}
             onFocus={() => prefetchBrowse()}
-            className="flex min-h-10 sm:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             Browse Catalog
           </Link>

@@ -74,7 +74,7 @@ function QueueRow({
       onClick={onSelect}
       aria-current={active ? 'true' : undefined}
       className={cn(
-        'flex min-h-10 sm:min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-elevated',
+        'flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-elevated',
         active && 'bg-elevated',
       )}
     >
@@ -234,7 +234,7 @@ export default function PlayerSheet() {
           </button>
           <button type="button" onClick={() => skipBy(-15)} aria-label="Back 15 seconds" className={cn(sideButton, 'relative')}>
             <RotateCcw className="h-7 w-7" />
-            <span className="tabular absolute inset-0 flex items-center justify-center text-[9px] leading-none font-bold">15</span>
+            <span className="tabular absolute inset-0 flex items-center justify-center text-[0.5625rem] leading-none font-bold">15</span>
           </button>
           <button
             type="button"
@@ -252,7 +252,7 @@ export default function PlayerSheet() {
           </button>
           <button type="button" onClick={() => skipBy(30)} aria-label="Forward 30 seconds" className={cn(sideButton, 'relative')}>
             <RotateCw className="h-7 w-7" />
-            <span className="tabular absolute inset-0 flex items-center justify-center text-[9px] leading-none font-bold">30</span>
+            <span className="tabular absolute inset-0 flex items-center justify-center text-[0.5625rem] leading-none font-bold">30</span>
           </button>
           <button type="button" onClick={player.next} aria-label="Next chapter" className={sideButton}>
             <SkipForward className="h-6 w-6" />
@@ -343,7 +343,7 @@ export default function PlayerSheet() {
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="flex min-h-10 sm:min-h-12 w-full items-center justify-center gap-2 rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-secondary transition hover:bg-elevated"
+              className="flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center gap-2 rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-secondary transition hover:bg-elevated"
             >
               <Trash2 className="h-5 w-5" /> Delete offline copy of this chapter
             </button>
@@ -358,7 +358,7 @@ export default function PlayerSheet() {
                 }
                 aria-label={`Cancel download (${chapterDownloadPercent}%)`}
                 title={`Downloading ${chapterDownloadPercent}% — tap to cancel`}
-                className="relative flex min-h-10 sm:min-h-12 w-full items-center justify-center overflow-hidden rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary"
+                className="relative flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center overflow-hidden rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary"
               >
                 <span
                   aria-hidden="true"
@@ -375,7 +375,7 @@ export default function PlayerSheet() {
               type="button"
               disabled={player.downloadState !== null}
               onClick={() => void player.downloadChapter(book, player.chapterIndex)}
-              className="flex min-h-10 sm:min-h-12 w-full items-center justify-center gap-2 rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
+              className="flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center gap-2 rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
             >
               <Download className="h-5 w-5" /> Download this chapter offline
             </button>
