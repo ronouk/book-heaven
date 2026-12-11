@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Sparkles, TrendingUp, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { startGoogleSignIn, useAuth } from '../lib/auth'
 import {
@@ -15,47 +15,96 @@ import {
 import { prefetchBrowse, prefetchRoute, scheduleIdlePrefetch } from '../lib/prefetch'
 import { cn } from '../lib/cn'
 import BookCard from '../components/BookCard'
+import Reveal from '../components/Reveal'
 import BookOfTheDay from '../components/BookOfTheDay'
 import HomeStatsStrip from '../components/HomeStatsStrip'
 
 function Section({
   title,
+  subtitle,
+  icon: Icon,
   viewAllTo,
   onViewAllIntent,
+  panel = false,
   children,
 }: {
   title: string
+  subtitle: string
+  icon: LucideIcon
   viewAllTo: string
   onViewAllIntent?: () => void
+  panel?: boolean
   children: ReactNode
 }) {
   return (
-    <section className="mt-10">
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <h2 className="font-serif text-xl sm:text-2xl font-bold">{title}</h2>
+    <section
+      className={cn(
+        'mt-12 sm:mt-16',
+        panel && 'relative overflow-hidden rounded-[2rem] border border-subtle bg-surface p-4 sm:p-6',
+      )}
+    >
+      {panel && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-32 right-0 h-56 w-80 rounded-full bg-accent/10 blur-3xl"
+        />
+      )}
+      <div className="relative mb-5 flex items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+            <Icon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-serif text-xl leading-tight font-bold sm:text-2xl">{title}</h2>
+            <p className="mt-0.5 text-sm text-secondary">{subtitle}</p>
+          </div>
+        </div>
         <Link
           to={viewAllTo}
           onMouseEnter={onViewAllIntent}
           onFocus={onViewAllIntent}
-          className="flex min-h-10 sm:min-h-11 items-center gap-1 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
+          className="btn-light flex min-h-10 sm:min-h-11 shrink-0 items-center gap-1 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
         >
           View all <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
-      {children}
+      <div className="relative">{children}</div>
     </section>
   )
 }
 
-const GRID_INITIAL_COUNT = 15
+const GRID_INITIAL_TARGET = 15
+
+// Homepage counts snap to full rows at every breakpoint (2/3/4/5 columns)
+// so the last row never shows empty spots: initial ≈15 rounded to a
+// multiple of the column count, expanded = the largest multiple of it
+// that fits the 30-book supply.
+function columnsForWidth(width: number): number {
+  if (width >= 1024) return 5
+  if (width >= 768) return 4
+  if (width >= 640) return 3
+  return 2
+}
+
+function useGridColumns(): number {
+  const [cols, setCols] = useState(() => columnsForWidth(window.innerWidth))
+  useEffect(() => {
+    const update = () => setCols(columnsForWidth(window.innerWidth))
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  return cols
+}
 const GRID_CLASS = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
 
 function BookGrid({
   loader,
   initialBooks,
+  markNew = false,
 }: {
   loader: (signal: AbortSignal) => Promise<BookSummary[]>
   initialBooks?: BookSummary[]
+  markNew?: boolean
 }) {
   // The bundled snapshot renders on the first paint with zero network; the
   // loader then refreshes it in the background (first impression first).
@@ -64,6 +113,9 @@ function BookGrid({
   const [error, setError] = useState<string | null>(null)
   const [retryNonce, setRetryNonce] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const cols = useGridColumns()
+  const initialCount = Math.round(GRID_INITIAL_TARGET / cols) * cols
+  const expandedCount = Math.floor(CATALOGUE_PAGE_SIZE / cols) * cols
 
   useEffect(() => {
     const controller = new AbortController()
@@ -91,7 +143,7 @@ function BookGrid({
             setError(null)
             setRetryNonce((n) => n + 1)
           }}
-          className="min-h-10 sm:min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
+          className="btn-light min-h-10 sm:min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
         >
           Try again
         </button>
@@ -102,7 +154,7 @@ function BookGrid({
   if (!books) {
     return (
       <div className={GRID_CLASS} role="status" aria-label="Loading books">
-        {Array.from({ length: GRID_INITIAL_COUNT }).map((_, i) => (
+        {Array.from({ length: initialCount }).map((_, i) => (
           <div key={i} className="flex flex-col gap-2">
             <div className="aspect-[2/3] w-full animate-pulse rounded-xl bg-elevated" />
             <div className="h-4 w-3/4 animate-pulse rounded bg-elevated" />
@@ -113,22 +165,24 @@ function BookGrid({
     )
   }
 
-  const visible = expanded ? books.slice(0, CATALOGUE_PAGE_SIZE) : books.slice(0, GRID_INITIAL_COUNT)
+  const visible = expanded ? books.slice(0, expandedCount) : books.slice(0, initialCount)
 
   return (
     <div>
       <div className={GRID_CLASS}>
-        {visible.map((book) => (
-          <BookCard key={book.identifier} book={book} />
+        {visible.map((book, i) => (
+          <Reveal key={book.identifier} index={i}>
+            <BookCard book={book} isNew={markNew} />
+          </Reveal>
         ))}
       </div>
-      {books.length > GRID_INITIAL_COUNT && (
+      {books.length > initialCount && (
         <div className="mt-6 text-center">
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className="min-h-10 sm:min-h-11 rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="btn-light min-h-10 sm:min-h-11 rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             {expanded ? 'Show less' : 'Show more'}
           </button>
@@ -200,7 +254,7 @@ export default function HomePage() {
               to="/library"
               onMouseEnter={() => prefetchRoute('library')}
               onFocus={() => prefetchRoute('library')}
-              className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="btn-light flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Go to My Library
             </Link>
@@ -209,7 +263,7 @@ export default function HomePage() {
               type="button"
               onClick={handleGoogle}
               title="Sign in with Google"
-              className="min-h-10 sm:min-h-11 md:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="btn-light min-h-10 sm:min-h-11 md:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Sign in with Google
             </button>
@@ -218,7 +272,7 @@ export default function HomePage() {
             to="/browse"
             onMouseEnter={() => prefetchBrowse()}
             onFocus={() => prefetchBrowse()}
-            className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="btn-light flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             Browse Catalog
           </Link>
@@ -240,7 +294,7 @@ export default function HomePage() {
             to="/browse"
             onMouseEnter={() => prefetchBrowse()}
             onFocus={() => prefetchBrowse()}
-            className="flex min-h-10 sm:min-h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white"
+            className="btn-light flex min-h-10 sm:min-h-11 shrink-0 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white"
           >
             All
           </Link>
@@ -251,7 +305,7 @@ export default function HomePage() {
               onMouseEnter={() => prefetchBrowse({ genre: category.id })}
               onFocus={() => prefetchBrowse({ genre: category.id })}
               className={cn(
-                'flex min-h-10 sm:min-h-11 shrink-0 items-center rounded-full border border-subtle bg-surface px-4 text-sm font-medium',
+                'btn-light flex min-h-10 sm:min-h-11 shrink-0 items-center rounded-full border border-subtle bg-surface px-4 text-sm font-medium',
                 'text-secondary transition hover:border-accent hover:text-accent',
               )}
             >
@@ -261,7 +315,13 @@ export default function HomePage() {
         </div>
       </nav>
 
-      <Section title="Trending Classics" viewAllTo="/browse" onViewAllIntent={() => prefetchBrowse()}>
+      <Section
+        title="Trending Classics"
+        subtitle="Most listened-to classics right now"
+        icon={TrendingUp}
+        viewAllTo="/browse"
+        onViewAllIntent={() => prefetchBrowse()}
+      >
         <BookGrid
           initialBooks={HOME_TRENDING_BOOKS}
           loader={(signal) => searchBooks({ sort: 'popular', rows: CATALOGUE_PAGE_SIZE, signal }).then((r) => r.books)}
@@ -270,10 +330,14 @@ export default function HomePage() {
 
       <Section
         title="New LibriVox Releases"
+        subtitle="Fresh recordings from LibriVox volunteers"
+        icon={Sparkles}
         viewAllTo="/browse?source=librivox"
         onViewAllIntent={() => prefetchBrowse({ source: 'librivox' })}
+        panel
       >
         <BookGrid
+          markNew
           initialBooks={HOME_LIBRIVOX_NEWEST_BOOKS}
           loader={(signal) =>
             searchBooks({ source: 'librivox', sort: 'newest', rows: CATALOGUE_PAGE_SIZE, signal }).then((r) => r.books)

@@ -74,7 +74,7 @@ function QueueRow({
       onClick={onSelect}
       aria-current={active ? 'true' : undefined}
       className={cn(
-        'flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-elevated',
+        'btn-light flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-elevated',
         active && 'bg-elevated',
       )}
     >
@@ -172,7 +172,7 @@ export default function PlayerSheet() {
   }
 
   const sideButton =
-    'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary sm:h-12 sm:w-12'
+    'btn-light flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary sm:h-12 sm:w-12'
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label="Now playing">
@@ -182,7 +182,10 @@ export default function PlayerSheet() {
         onClick={() => player.setExpanded(false)}
         className="absolute inset-0 bg-black/50"
       />
-      <div className="relative max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-canvas px-6 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-2xl md:rounded-3xl md:px-8">
+      {/* Wrapper clips the scroller (and its scrollbar) to the rounded
+          corners; scrollbar-gutter keeps content clear of the thumb area. */}
+      <div className="relative max-h-[94dvh] w-full max-w-xl overflow-hidden rounded-t-3xl shadow-2xl md:rounded-3xl">
+        <div className="thin-scroll max-h-[94dvh] overflow-y-auto bg-canvas px-6 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] [scrollbar-gutter:stable] md:px-8">
         <div className="mx-auto mt-1 h-1.5 w-10 rounded-full bg-subtle md:hidden" aria-hidden="true" />
 
         <div className="flex items-center justify-between">
@@ -190,7 +193,7 @@ export default function PlayerSheet() {
             type="button"
             onClick={() => player.setExpanded(false)}
             aria-label="Minimize player"
-            className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
+            className="btn-light flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
           >
             <ChevronDown className="h-6 w-6" />
           </button>
@@ -200,7 +203,7 @@ export default function PlayerSheet() {
             onClick={() => player.stop()}
             aria-label="Stop playback and close player"
             title="Stop and close player"
-            className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
+            className="btn-light flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
           >
             <X className="h-6 w-6" />
           </button>
@@ -240,7 +243,7 @@ export default function PlayerSheet() {
             type="button"
             onClick={player.toggle}
             aria-label={player.isPlaying ? 'Pause' : 'Play'}
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-lg transition hover:bg-accent-hover sm:h-16 sm:w-16"
+            className="btn-light flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-lg transition hover:bg-accent-hover sm:h-16 sm:w-16"
           >
             {player.buffering && player.isPlaying ? (
               <Loader2 className="h-8 w-8 animate-spin" />
@@ -269,7 +272,7 @@ export default function PlayerSheet() {
                 onClick={() => player.setPlaybackRate(rate)}
                 aria-pressed={player.playbackRate === rate}
                 className={cn(
-                  'tabular flex min-h-10 sm:min-h-11 items-center rounded-full border px-3.5 text-sm font-medium transition',
+                  'btn-light tabular flex min-h-10 sm:min-h-11 items-center rounded-full border px-3.5 text-sm font-medium transition',
                   player.playbackRate === rate
                     ? 'border-accent bg-accent text-white'
                     : 'border-subtle bg-surface text-secondary hover:text-primary',
@@ -311,7 +314,7 @@ export default function PlayerSheet() {
                     )
                   }
                   className={cn(
-                    'flex min-h-10 sm:min-h-11 items-center rounded-full border px-3.5 text-sm font-medium transition',
+                    'btn-light flex min-h-10 sm:min-h-11 items-center rounded-full border px-3.5 text-sm font-medium transition',
                     active
                       ? 'border-accent bg-accent text-white'
                       : 'border-subtle bg-surface text-secondary hover:text-primary',
@@ -343,7 +346,7 @@ export default function PlayerSheet() {
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center gap-2 rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-secondary transition hover:bg-elevated"
+              className="btn-light flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center gap-2 rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-secondary transition hover:bg-elevated"
             >
               <Trash2 className="h-5 w-5" /> Delete offline copy of this chapter
             </button>
@@ -358,7 +361,7 @@ export default function PlayerSheet() {
                 }
                 aria-label={`Cancel download (${chapterDownloadPercent}%)`}
                 title={`Downloading ${chapterDownloadPercent}% — tap to cancel`}
-                className="relative flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center overflow-hidden rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary"
+                className="btn-light relative flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center overflow-hidden rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary"
               >
                 <span
                   aria-hidden="true"
@@ -375,7 +378,7 @@ export default function PlayerSheet() {
               type="button"
               disabled={player.downloadState !== null}
               onClick={() => void player.downloadChapter(book, player.chapterIndex)}
-              className="flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center gap-2 rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
+              className="btn-light flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center gap-2 rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
             >
               <Download className="h-5 w-5" /> Download this chapter offline
             </button>
@@ -411,6 +414,7 @@ export default function PlayerSheet() {
               />
             ))}
           </ol>
+        </div>
         </div>
       </div>
       <ConfirmDialog

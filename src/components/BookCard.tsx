@@ -14,7 +14,7 @@ const SHELF_BADGE_STYLES: Record<string, string> = {
   FINISHED_READING: 'bg-success text-white',
 }
 
-export default function BookCard({ book }: { book: BookSummary }) {
+export default function BookCard({ book, isNew }: { book: BookSummary; isNew?: boolean }) {
   const shelf = useShelf(book.identifier)
   const player = usePlayer()
   const bookUrl = `/book/${encodeURIComponent(book.identifier)}`
@@ -26,7 +26,7 @@ export default function BookCard({ book }: { book: BookSummary }) {
           to={bookUrl}
           onMouseEnter={() => prefetchBookDetail(book.identifier)}
           onFocus={() => prefetchBookDetail(book.identifier)}
-          className="block overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          className="cover-hover block overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           aria-label={`View details for ${book.title}`}
         >
           <BookCover identifier={book.identifier} title={book.title} author={book.author} />
@@ -37,7 +37,7 @@ export default function BookCard({ book }: { book: BookSummary }) {
           onClick={() => void player.playIdentifier(book.identifier).catch(() => {})}
           aria-label={`Play ${book.title}`}
           title={`Play ${book.title}`}
-          className="absolute right-1.5 bottom-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-white shadow-lg transition hover:bg-accent-hover focus-visible:opacity-100 sm:right-2 sm:bottom-2 sm:h-10 sm:w-10 md:h-11 md:w-11 md:opacity-0 md:group-hover:opacity-100"
+          className="btn-light absolute right-2 bottom-2 flex h-9 w-9 items-center justify-center rounded-full bg-accent text-white shadow-lg transition hover:bg-accent-hover focus-visible:opacity-100 sm:right-2.5 sm:bottom-2.5 sm:h-10 sm:w-10 md:h-11 md:w-11 md:opacity-0 md:group-hover:opacity-100"
         >
           <Play className="ml-px h-4 w-4 fill-current md:ml-0.5 md:h-5 md:w-5" />
         </button>
@@ -45,7 +45,7 @@ export default function BookCard({ book }: { book: BookSummary }) {
         {shelf && (
           <span
             className={cn(
-              'absolute top-1.5 left-1.5 rounded-full px-1.5 py-px text-[0.625rem] font-semibold shadow sm:top-2 sm:left-2 sm:px-2 sm:py-0.5 sm:text-[0.6875rem]',
+              'absolute top-2 left-2 rounded-full px-1.5 py-px text-[0.625rem] font-semibold shadow sm:top-2.5 sm:left-2.5 sm:px-2 sm:py-0.5 sm:text-[0.6875rem]',
               SHELF_BADGE_STYLES[shelf.status],
             )}
           >
@@ -53,8 +53,14 @@ export default function BookCard({ book }: { book: BookSummary }) {
           </span>
         )}
 
+        {isNew && (
+          <span className="absolute top-2 right-2 rounded-full bg-accent px-1.5 py-px text-[0.625rem] font-semibold text-white shadow sm:top-2.5 sm:right-2.5 sm:px-2 sm:py-0.5 sm:text-[0.6875rem]">
+            NEW
+          </span>
+        )}
+
         {book.language && (
-          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/55 px-1.5 py-px text-[0.625rem] font-semibold text-white shadow backdrop-blur-sm sm:bottom-2 sm:left-2 sm:px-2 sm:py-0.5 sm:text-[0.6875rem]">
+          <span className="absolute bottom-2 left-2 rounded-full bg-black/55 px-1.5 py-px text-[0.625rem] font-semibold text-white shadow backdrop-blur-sm sm:bottom-2.5 sm:left-2.5 sm:px-2 sm:py-0.5 sm:text-[0.6875rem]">
             {book.language}
           </span>
         )}

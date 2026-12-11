@@ -141,7 +141,7 @@ function GoalModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
   const chip = (selected: boolean) =>
     cn(
-      'tabular flex min-h-10 sm:min-h-11 items-center rounded-full border px-4 text-sm font-medium transition',
+      'btn-light tabular flex min-h-10 sm:min-h-11 items-center rounded-full border px-4 text-sm font-medium transition',
       selected
         ? 'border-accent bg-accent text-white'
         : 'border-subtle bg-surface text-secondary hover:text-primary',
@@ -157,7 +157,7 @@ function GoalModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
+            className="btn-light flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full text-secondary transition hover:bg-elevated hover:text-primary"
           >
             <X className="h-6 w-6" />
           </button>
@@ -203,7 +203,7 @@ function GoalModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               }
             })
           }}
-          className="mt-7 flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+          className="btn-light mt-7 flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
         >
           Save goals
         </button>
@@ -251,7 +251,7 @@ export default function StatsPage() {
         <button
           type="button"
           onClick={() => setGoalsOpen(true)}
-          className="flex min-h-10 sm:min-h-11 items-center gap-2 rounded-full border border-subtle bg-surface px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+          className="btn-light flex min-h-10 sm:min-h-11 items-center gap-2 rounded-full border border-subtle bg-surface px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
         >
           <Settings className="h-4 w-4" /> Goal settings
         </button>
@@ -263,7 +263,7 @@ export default function StatsPage() {
           <p className="text-sm text-secondary">Play any free audiobook and your streak, charts, and heatmap will build up here.</p>
           <Link
             to="/browse"
-            className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            className="btn-light flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
           >
             Browse Catalog
           </Link>

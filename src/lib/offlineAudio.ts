@@ -114,10 +114,9 @@ export async function getChapterAudio(identifier: string, chapterIndex: number):
   return blob ?? null
 }
 
-// Downloads themselves live only in IndexedDB (their IA server-host URL is
-// outside the service-worker cache patterns), but the streaming fallback
-// (archive.org/download/<identifier>/...) can leave a Cache Storage copy —
-// purge it too, so deleting truly frees the space.
+// Downloads themselves live only in IndexedDB (the service worker has no
+// runtime rule for archive.org/download/). Older builds cached streams in
+// Cache Storage — purge any legacy copy too, so deleting truly frees space.
 async function purgeStreamCache(identifier: string): Promise<void> {
   if (!('caches' in window)) return
   try {

@@ -21,7 +21,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="min-h-10 sm:min-h-11 md:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            className="btn-light min-h-10 sm:min-h-11 md:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
           >
             Reload page
           </button>

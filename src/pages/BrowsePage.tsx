@@ -271,7 +271,7 @@ export default function BrowsePage() {
           <button
             type="button"
             onClick={() => updateParams({ genre: null })}
-            className="flex min-h-10 sm:min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white"
+            className="btn-light flex min-h-10 sm:min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white"
             aria-label={`Clear genre filter ${getCategoryLabel(genre)}`}
           >
             {getCategoryLabel(genre)} <X className="h-4 w-4" />
@@ -288,7 +288,7 @@ export default function BrowsePage() {
             <button
               type="button"
               onClick={() => setRetryNonce((n) => n + 1)}
-              className="min-h-10 sm:min-h-11 rounded-full bg-accent px-4 sm:px-5 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="btn-light min-h-10 sm:min-h-11 rounded-full bg-accent px-4 sm:px-5 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Try again
             </button>
@@ -300,7 +300,7 @@ export default function BrowsePage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="min-h-10 sm:min-h-11 rounded-full bg-accent px-4 sm:px-5 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="btn-light min-h-10 sm:min-h-11 rounded-full bg-accent px-4 sm:px-5 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               Clear filters
             </button>
@@ -329,7 +329,7 @@ export default function BrowsePage() {
                   type="button"
                   onClick={loadMore}
                   disabled={loadingMore}
-                  className="min-h-10 sm:min-h-11 md:min-h-12 rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
+                  className="btn-light min-h-10 sm:min-h-11 md:min-h-12 rounded-full border border-subtle bg-surface px-4 sm:px-6 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
                 >
                   {loadingMore ? 'Loading…' : 'Load more'}
                 </button>

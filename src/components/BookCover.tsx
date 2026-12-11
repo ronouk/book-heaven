@@ -90,6 +90,8 @@ export default function BookCover({
         src={imgSrc}
         alt={`Cover for ${title}`}
         loading={eager ? 'eager' : 'lazy'}
+        fetchPriority={eager ? 'high' : 'auto'}
+        decoding="async"
         onLoad={handleLoad}
         onError={() => setFailure({ id: identifier, stage: stage + 1 })}
         className="absolute inset-0 h-full w-full object-cover"

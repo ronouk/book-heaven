@@ -37,7 +37,7 @@ function ChapterOfflineButton({ book, chapter }: { book: BookDetail; chapter: Ch
           onClick={() => setConfirmOpen(true)}
           aria-label={`Remove ${chapter.title} offline copy`}
           title="Saved offline — tap to delete"
-          className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-success transition hover:bg-elevated"
+          className="btn-light flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-success transition hover:bg-elevated"
         >
           <Trash2 className="h-5 w-5" />
         </button>
@@ -68,7 +68,7 @@ function ChapterOfflineButton({ book, chapter }: { book: BookDetail; chapter: Ch
         }
         aria-label={`Cancel download of ${chapter.title} (${chapterPercent}%)`}
         title={`Downloading ${chapterPercent}% — tap to cancel`}
-        className="relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full transition hover:bg-elevated"
+        className="btn-light relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full transition hover:bg-elevated"
       >
         <svg viewBox="0 0 44 44" className="absolute inset-0 h-10 w-10 sm:h-11 sm:w-11 -rotate-90" aria-hidden="true">
           <circle cx="22" cy="22" r={CHAPTER_RING_RADIUS} fill="none" strokeWidth="3" className="stroke-elevated" />
@@ -96,7 +96,7 @@ function ChapterOfflineButton({ book, chapter }: { book: BookDetail; chapter: Ch
       onClick={() => void player.downloadChapter(book, chapter.index)}
       aria-label={`Download ${chapter.title} offline`}
       title="Download this chapter offline"
-      className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-primary disabled:opacity-50"
+      className="btn-light flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-primary disabled:opacity-50"
     >
       <Download className="h-5 w-5" />
     </button>
@@ -182,7 +182,7 @@ export default function BookDetailPage() {
         <p className="text-secondary">This title is no longer available in the catalog.</p>
         <Link
           to="/browse"
-          className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+          className="btn-light flex min-h-10 sm:min-h-11 md:min-h-12 items-center rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
         >
           Browse Catalog
         </Link>
@@ -199,7 +199,7 @@ export default function BookDetailPage() {
           <button
             type="button"
             onClick={() => setRetryNonce((n) => n + 1)}
-            className="min-h-10 sm:min-h-11 md:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            className="btn-light min-h-10 sm:min-h-11 md:min-h-12 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
           >
             Try again
           </button>
@@ -306,7 +306,7 @@ export default function BookDetailPage() {
                 <Link
                   key={subject}
                   to={`/browse?genre=${encodeURIComponent(categoryIdForSubject(subject) ?? subject)}`}
-                  className="flex min-h-9 items-center rounded-full border border-subtle bg-surface px-3 text-xs font-medium text-secondary transition hover:border-accent hover:text-accent"
+                  className="btn-light flex min-h-9 items-center rounded-full border border-subtle bg-surface px-3 text-xs font-medium text-secondary transition hover:border-accent hover:text-accent"
                 >
                   {subject}
                 </Link>
@@ -359,7 +359,7 @@ export default function BookDetailPage() {
                 }
                 title={shelfDirty ? (removingShelf ? 'Remove from my library' : 'Confirm bookshelf choice') : 'Choose a shelf first'}
                 className={cn(
-                  'flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full shadow transition focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40 cursor-pointer',
+                  'btn-light flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full shadow transition focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40 cursor-pointer',
                   removingShelf
                     ? 'bg-streak text-black hover:opacity-90 focus-visible:ring-streak'
                     : 'bg-accent text-white hover:bg-accent-hover focus-visible:ring-accent',
@@ -379,7 +379,7 @@ export default function BookDetailPage() {
             <button
               type="button"
               onClick={() => (isCurrentBook ? player.toggle() : player.playBook(book))}
-              className="flex min-h-10 sm:min-h-11 md:min-h-12 items-center gap-2 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
+              className="btn-light flex min-h-10 sm:min-h-11 md:min-h-12 items-center gap-2 rounded-full bg-accent px-4 sm:px-6 text-sm font-semibold text-white transition hover:bg-accent-hover"
             >
               {isCurrentBook && player.isPlaying ? (
                 <Pause className="h-5 w-5 fill-current" />
@@ -405,7 +405,7 @@ export default function BookDetailPage() {
                   ? `Downloading ${activeDownloadPercent}% — tap to cancel`
                   : 'Save the full audiobook on this device for offline listening in the app'
               }
-              className="relative flex min-h-10 sm:min-h-11 md:min-h-12 items-center overflow-hidden rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
+              className="btn-light relative flex min-h-10 sm:min-h-11 md:min-h-12 items-center overflow-hidden rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated disabled:opacity-60"
             >
               {activeDownload && (
                 <span
@@ -454,7 +454,7 @@ export default function BookDetailPage() {
                   type="button"
                   onClick={() => setExpanded((v) => !v)}
                   aria-expanded={expanded}
-                  className="mt-1 flex min-h-10 sm:min-h-11 items-center gap-1 text-sm font-medium text-accent"
+                  className="btn-light mt-1 flex min-h-10 sm:min-h-11 items-center gap-1 text-sm font-medium text-accent"
                 >
                   {expanded ? 'Show less' : 'Show more'}
                   <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
@@ -483,7 +483,7 @@ export default function BookDetailPage() {
                 onChange={(e) => setChapterQuery(e.target.value)}
                 placeholder="Filter chapters…"
                 aria-label="Filter chapters"
-                className="h-11 w-full rounded-full border border-subtle bg-surface pr-3 pl-9 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                className="btn-light h-11 w-full rounded-full border border-subtle bg-surface pr-3 pl-9 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
             </div>
           )}
@@ -520,7 +520,7 @@ export default function BookDetailPage() {
                         : `Play chapter ${chapter.index + 1}: ${chapter.title}`
                     }
                     title={isActive && player.isPlaying ? 'Pause' : 'Play'}
-                    className="absolute inset-0 flex items-center justify-center rounded-full bg-accent text-white opacity-0 shadow transition group-hover/chapter:opacity-100 focus-visible:opacity-100"
+                    className="btn-light absolute inset-0 flex items-center justify-center rounded-full bg-accent text-white opacity-0 shadow transition group-hover/chapter:opacity-100 focus-visible:opacity-100"
                   >
                     {isActive && player.isPlaying ? (
                       <Pause className="h-4 w-4 fill-current" />
@@ -533,7 +533,7 @@ export default function BookDetailPage() {
                   type="button"
                   onClick={() => player.playChapter(book, chapter.index)}
                   aria-label={`Play chapter ${chapter.index + 1}: ${chapter.title}`}
-                  className="flex min-h-10 sm:min-h-11 min-w-0 flex-1 items-center text-left"
+                  className="btn-light flex min-h-10 sm:min-h-11 min-w-0 flex-1 items-center text-left"
                 >
                   <span className={cn('truncate text-sm', isActive ? 'font-semibold text-primary' : 'text-primary')} title={chapter.title}>
                     {chapter.title}

@@ -117,7 +117,7 @@ export function SignInDialog({
             autoFocus={firebaseConfigured}
             disabled={signingIn || authLoading || !firebaseConfigured}
             onClick={handleSignIn}
-            className="flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent px-4 sm:px-5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-default disabled:opacity-60"
+            className="btn-light flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent px-4 sm:px-5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:cursor-default disabled:opacity-60"
           >
             <UserRound className="h-5 w-5" />
             {signingIn ? 'Signing in…' : 'Sign in with Google'}
@@ -126,7 +126,7 @@ export function SignInDialog({
             type="button"
             autoFocus={!firebaseConfigured}
             onClick={onClose}
-            className="flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated"
+            className="btn-light flex min-h-10 sm:min-h-11 md:min-h-12 w-full items-center justify-center rounded-full border border-subtle bg-surface px-4 sm:px-5 text-sm font-semibold text-primary transition hover:bg-elevated"
           >
             Maybe later
           </button>

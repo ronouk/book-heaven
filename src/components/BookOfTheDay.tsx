@@ -123,7 +123,7 @@ export default function BookOfTheDay() {
                   else void player.playIdentifier(book.identifier).catch(() => {})
                 }}
                 aria-label={showPause ? `Pause ${book.title}` : `Play ${book.title}`}
-                className="flex min-h-10 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover sm:min-h-11 sm:px-5"
+                className="btn-light flex min-h-10 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover sm:min-h-11 sm:px-5"
               >
                 {showPause ? (
                   <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
@@ -142,7 +142,7 @@ export default function BookOfTheDay() {
                   prefetchBookDetail(book.identifier)
                   prefetchRoute('book')
                 }}
-                className="flex min-h-10 items-center gap-1 rounded-full border border-subtle bg-surface px-4 text-sm font-medium text-primary transition hover:bg-elevated sm:min-h-11 sm:px-5"
+                className="btn-light flex min-h-10 items-center gap-1 rounded-full border border-subtle bg-surface px-4 text-sm font-medium text-primary transition hover:bg-elevated sm:min-h-11 sm:px-5"
               >
                 View details <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>

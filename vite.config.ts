@@ -92,11 +92,24 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /^https:\/\/archive\.org\/download\//,
-            handler: 'NetworkFirst',
+            // Webfont CSS changes rarely. (No runtime rule for
+            // archive.org/download/: downloaded chapters live in IndexedDB,
+            // and caching streamed audio would only duplicate that copy —
+            // range responses aren't cacheable anyway.)
+            urlPattern: /^https:\/\/fonts\.googleapis\.com\//,
+            handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'archive-downloads',
-              expiration: { maxAgeSeconds: 60 * 60 * 24, maxEntries: 20 },
+              cacheName: 'google-fonts-css',
+              expiration: { maxAgeSeconds: 60 * 60 * 24 * 7, maxEntries: 10 },
+            },
+          },
+          {
+            // Font files are served under hashed, immutable URLs.
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts-files',
+              expiration: { maxAgeSeconds: 60 * 60 * 24 * 365, maxEntries: 100 },
             },
           },
           {

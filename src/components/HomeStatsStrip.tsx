@@ -72,7 +72,7 @@ export default function HomeStatsStrip() {
         </div>
         <Link
           to="/stats"
-          className="ml-2 flex min-h-10 sm:min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
+          className="btn-light ml-2 flex min-h-10 sm:min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-medium whitespace-nowrap text-accent hover:text-accent-hover"
         >
           Stats <ArrowRight className="h-4 w-4" />
         </Link>
@@ -107,7 +107,7 @@ export default function HomeStatsStrip() {
           <button
             type="button"
             onClick={resume}
-            className="flex min-h-10 sm:min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
+            className="btn-light flex min-h-10 sm:min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
           >
             <Play className="h-4 w-4 fill-current" /> Resume
           </button>

@@ -113,7 +113,7 @@ export default function Select({
           setOpen((value) => !value)
         }}
         className={cn(
-          'flex h-10 w-full items-center justify-between gap-2 rounded-full border border-subtle bg-surface pr-5 pl-3 text-sm text-primary transition focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none sm:h-11',
+          'btn-light flex h-10 w-full items-center justify-between gap-2 rounded-full border border-subtle bg-surface pr-5 pl-3 text-sm text-primary transition focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none sm:h-11',
           open && 'border-accent ring-2 ring-accent/30',
         )}
       >
@@ -148,7 +148,7 @@ export default function Select({
                 onClick={() => choose(index)}
                 onMouseEnter={() => setActiveIndex(index)}
                 className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm whitespace-nowrap transition-colors',
+                  'btn-light flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm whitespace-nowrap transition-colors',
                   index === activeIndex && 'bg-elevated',
                   isSelected ? 'font-semibold text-accent' : 'text-primary',
                 )}

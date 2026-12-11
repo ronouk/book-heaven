@@ -256,6 +256,98 @@ select:disabled {
   background-color: color-mix(in srgb, var(--card-accent, var(--accent-primary)) 6%, var(--bg-surface));
 }
 
+/* Body buttons: the About-card light sweep adapted for buttons — a gloss
+   band passes across on hover (or while pressed on touch), with a small
+   lift, accent glow, and border tint. The white edge of the band reads on
+   filled buttons; the accent tint reads on outline buttons. */
+.btn-light {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+/* Absolutely-positioned buttons (card/chapter play overlays) keep their
+   corner placement; absolute positioning also anchors the sheen. */
+.btn-light.absolute {
+  position: absolute;
+}
+
+.btn-light::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.45) 48%,
+    color-mix(in srgb, var(--accent-primary) 30%, transparent) 57%,
+    transparent 72%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.7s ease;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-light:not(:disabled):hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--accent-primary) 55%, transparent);
+    box-shadow: 0 10px 24px -10px rgb(34 197 94 / 0.5);
+  }
+
+  .btn-light:not(:disabled):hover::after {
+    transform: translateX(130%);
+  }
+}
+
+/* Touch has no hover: run the sweep while the button is pressed instead. */
+@media (pointer: coarse) {
+  .btn-light:active::after {
+    transform: translateX(130%);
+  }
+}
+
+/* Inputs are replaced elements, so ::after never renders on them: the sweep
+   runs as an animated background gradient instead, with the same hover glow
+   (no lift — a text field should not jump under the caret). */
+input.btn-light {
+  background-image: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.35) 48%,
+    color-mix(in srgb, var(--accent-primary) 22%, transparent) 57%,
+    transparent 72%
+  );
+  background-repeat: no-repeat;
+  background-size: 280% 100%;
+  background-position: 115% 0;
+  transition:
+    background-position 0.7s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  input.btn-light:hover {
+    background-position: -15% 0;
+    border-color: color-mix(in srgb, var(--accent-primary) 55%, transparent);
+    box-shadow: 0 10px 24px -10px rgb(34 197 94 / 0.5);
+  }
+}
+
+@media (pointer: coarse) {
+  input.btn-light:active {
+    background-position: -15% 0;
+  }
+}
+
 @keyframes theme-icon-in {
   0% {
     transform: rotate(-120deg) scale(0.4);
@@ -307,12 +399,55 @@ select:disabled {
   background: transparent;
 }
 
+/* Scroll-reveal for homepage cards (see Reveal.tsx). The reduced-motion
+   block below forces .reveal-item visible with no transition. */
+.reveal-item {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.28s ease,
+    transform 0.28s ease;
+}
+
+.reveal-item.is-seen {
+  opacity: 1;
+  transform: none;
+}
+
+/* Cover hover zoom/shadow on book cards (BookCard .cover-hover), pointer
+   devices only so touch taps don't stick the effect. */
+@media (hover: hover) and (pointer: fine) {
+  .cover-hover {
+    transition: box-shadow 0.35s ease;
+  }
+
+  .cover-hover img {
+    transition:
+      transform 0.35s ease,
+      filter 0.35s ease;
+  }
+
+  .group:hover .cover-hover {
+    box-shadow: 0 12px 24px -8px rgb(0 0 0 / 0.35);
+  }
+
+  .group:hover .cover-hover img {
+    transform: scale(1.06);
+    filter: brightness(1.06);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .reveal-item {
+    opacity: 1;
+    transform: none;
   }
 
   .download-glow::before {
