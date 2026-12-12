@@ -295,6 +295,18 @@ select:disabled {
   position: absolute;
 }
 
+/* Library shelf/download trash: pinned to the card corner on phones (the
+   title reserves room with pr-14) and in-flow at the end of the action row
+   from sm up. Plain CSS because .btn-light's unlayered position rules beat
+   Tailwind's layered utilities, so sm:static never took effect. */
+@media (max-width: 639.98px) {
+  .btn-light.shelf-trash {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+}
+
 .btn-light::after {
   content: '';
   position: absolute;

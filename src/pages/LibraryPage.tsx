@@ -316,7 +316,7 @@ export default function LibraryPage() {
                   )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <Link to={bookUrl(item.identifier)} className="min-w-0 pr-10 sm:pr-0">
+                  <Link to={bookUrl(item.identifier)} className="min-w-0 pr-14 sm:pr-0">
                     <span className="block truncate font-serif text-base leading-snug font-bold sm:text-lg">{item.title}</span>
                     {item.author && <span className="block truncate text-xs text-secondary">{item.author}</span>}
                   </Link>
@@ -355,7 +355,7 @@ export default function LibraryPage() {
                       onClick={() => setPendingDeleteDownload(item)}
                       aria-label={`Delete download of ${item.title}`}
                       title="Delete download"
-                      className="btn-light absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak sm:static sm:ml-auto sm:h-11 sm:w-11"
+                      className="btn-light shelf-trash ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak sm:h-11 sm:w-11"
                     >
                       <Trash2 className="h-5 w-5" aria-hidden="true" />
                     </button>
@@ -393,7 +393,7 @@ export default function LibraryPage() {
                   )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <Link to={bookUrl(book.identifier)} className="min-w-0 pr-10 sm:pr-0">
+                  <Link to={bookUrl(book.identifier)} className="min-w-0 pr-14 sm:pr-0">
                     <span className="block truncate font-serif text-base leading-snug font-bold sm:text-lg">{book.title}</span>
                     <span className="block truncate text-xs text-secondary">{book.author}</span>
                   </Link>
@@ -459,8 +459,8 @@ export default function LibraryPage() {
                           className="btn-light flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full border border-subtle px-3 text-sm font-medium whitespace-nowrap text-secondary transition hover:bg-elevated hover:text-primary sm:px-4"
                         >
                           <Check className="h-4 w-4" />
-                          <span className="sm:hidden">Finish</span>
-                          <span className="hidden sm:inline">Mark as finished</span>
+                          <span className="xl:hidden">Finish</span>
+                          <span className="hidden xl:inline">Mark as finished</span>
                         </button>
                       </>
                     )}
@@ -490,7 +490,7 @@ export default function LibraryPage() {
                       onClick={() => setPendingRemove(book)}
                       aria-label={`Remove ${book.title} from library`}
                       title="Remove from library"
-                      className="btn-light absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak sm:static sm:ml-auto sm:h-11 sm:w-11"
+                      className="btn-light shelf-trash ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak sm:h-11 sm:w-11"
                     >
                       <Trash2 className="h-5 w-5" />
                     </button>

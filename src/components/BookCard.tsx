@@ -1,7 +1,6 @@
-import { Clock, Download, Play } from 'lucide-react'
+import { Clock, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { localCoverUrl, sourceLabel, type BookSummary } from '../lib/archive'
-import { formatCount } from '../lib/format'
 import { SHELF_LABELS, useShelf } from '../lib/localShelves'
 import { prefetchBookDetail } from '../lib/prefetch'
 import { usePlayer } from '../player/PlayerContext'
@@ -79,13 +78,9 @@ export default function BookCard({ book, isNew }: { book: BookSummary; isNew?: b
         <span className="truncate text-[0.6875rem] text-secondary sm:text-xs">{book.author}</span>
         <span className="tabular mt-auto flex items-center gap-2 pt-1 text-[0.625rem] text-muted sm:text-[0.6875rem]">
           <span className="rounded-full border border-subtle px-1.5 py-px font-medium sm:py-0.5">{sourceLabel(book)}</span>
-          {book.runtime ? (
+          {book.runtime && (
             <span className="flex items-center gap-1">
               <Clock className="h-3 w-3" /> {book.runtime}
-            </span>
-          ) : (
-            <span className="flex items-center gap-1">
-              <Download className="h-3 w-3" /> {formatCount(book.downloads)}
             </span>
           )}
         </span>

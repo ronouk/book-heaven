@@ -1,4 +1,4 @@
-import { parseIaLength } from './format'
+import { formatDuration, parseIaLength } from './format'
 import categoriesJson from '../data/categories.json'
 import homeLibrivoxNewestJson from '../data/home-librivox-newest.json'
 import homeTrendingJson from '../data/home-trending.json'
@@ -598,7 +598,10 @@ async function verifyDurations(books: BookSummary[]): Promise<BookSummary[]> {
     books.map(async (b): Promise<BookSummary | null> => {
       if (parseSearchRuntime(b.runtime) > 0) return b
       const total = await fetchTotalDuration(b.identifier)
-      return total === null || total >= 600 ? b : null
+      if (total !== null && total < 600) return null
+      // Keep the measured total: cards render runtime only, so a verified
+      // book shows its real length instead of leaving the slot empty.
+      return total !== null ? { ...b, runtime: formatDuration(total) } : b
     }),
   )
   return verified.filter((b): b is BookSummary => b !== null)

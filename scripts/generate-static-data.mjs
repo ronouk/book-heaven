@@ -34,6 +34,17 @@ function parseIaLength(value) {
   return trimmed.split(':').reduce((total, part) => total * 60 + (Number.parseFloat(part) || 0), 0)
 }
 
+function formatDuration(totalSeconds) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return '0:00'
+  const rounded = Math.round(totalSeconds)
+  const hours = Math.floor(rounded / 3600)
+  const minutes = Math.floor((rounded % 3600) / 60)
+  const seconds = rounded % 60
+  const mm = hours > 0 ? String(minutes).padStart(2, '0') : String(minutes)
+  const ss = String(seconds).padStart(2, '0')
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`
+}
+
 function parseSearchRuntime(value) {
   if (!value) return 0
   const parts = String(value).trim().split(':')
@@ -293,7 +304,10 @@ async function fetchTotalDuration(identifier) {
 async function verifyOne(book) {
   if (parseSearchRuntime(book.runtime) > 0) return book
   const total = await fetchTotalDuration(book.identifier)
-  return total === null || total >= MIN_RUNTIME_SECONDS ? book : null
+  if (total !== null && total < MIN_RUNTIME_SECONDS) return null
+  // Keep the measured total as the book's runtime (cards render runtime
+  // only); mirror of verifyDurations in archive.ts.
+  return total !== null ? { ...book, runtime: formatDuration(total) } : book
 }
 
 /** Verify in chunks, in order, stopping once `limit` books are verified. */
