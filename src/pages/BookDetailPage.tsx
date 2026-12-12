@@ -5,9 +5,11 @@ import {
   categoryIdForSubject,
   coverUrl,
   fetchBook,
+  findBookSummary,
   localCoverUrl,
   sourceLabel,
   type BookDetail,
+  type BookSummary,
   type Chapter,
 } from '../lib/archive'
 import { formatDuration, formatDurationLong } from '../lib/format'
@@ -111,6 +113,72 @@ function ChapterOfflineButton({ book, chapter }: { book: BookDetail; chapter: Ch
   )
 }
 
+/**
+ * Header painted from the already-known summary (snapshot pool or cached
+ * search result) while the /metadata/ fetch for chapters and description is
+ * still in flight — the fetch takes seconds, this data is already in hand.
+ */
+function KnownBookHeader({ summary }: { summary: BookSummary }) {
+  return (
+    <div role="status" aria-label={`Loading details for ${summary.title}`}>
+      <div className="flex flex-col gap-6 md:flex-row">
+        <div className="w-[220px] max-w-[60vw] shrink-0">
+          <BookCover
+            identifier={summary.identifier}
+            title={summary.title}
+            author={summary.author}
+            eager
+            className="rounded-xl shadow-lg"
+            localCover={localCoverUrl(summary.identifier)}
+            isLibrivox={sourceLabel(summary) === 'LibriVox'}
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="font-serif text-xl sm:text-2xl sm:text-3xl leading-tight font-bold md:text-4xl">{summary.title}</h1>
+          <p className="mt-2 text-sm text-secondary">
+            by{' '}
+            <Link to={`/browse?q=${encodeURIComponent(summary.author)}`} className="font-medium text-accent hover:underline">
+              {summary.author}
+            </Link>
+          </p>
+          {summary.runtime && (
+            <p className="tabular mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+              <span className="flex items-center gap-1">
+                <Clock className="h-3.5 w-3.5" /> {summary.runtime}
+              </span>
+            </p>
+          )}
+          {summary.subjects.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {summary.subjects.slice(0, 8).map((subject) => (
+                <Link
+                  key={subject}
+                  to={`/browse?genre=${encodeURIComponent(categoryIdForSubject(subject) ?? subject)}`}
+                  className="btn-light flex min-h-9 items-center rounded-full border border-subtle bg-surface px-3 text-xs font-medium text-secondary transition hover:border-accent hover:text-accent"
+                >
+                  {subject}
+                </Link>
+              ))}
+            </div>
+          )}
+          <div className="mt-6 max-w-2xl flex flex-col gap-3" aria-hidden="true">
+            <div className="h-12 w-56 animate-pulse rounded-full bg-elevated" />
+            <div className="h-4 w-full animate-pulse rounded bg-elevated" />
+            <div className="h-4 w-5/6 animate-pulse rounded bg-elevated" />
+            <div className="h-4 w-2/3 animate-pulse rounded bg-elevated" />
+          </div>
+        </div>
+      </div>
+      <div className="mt-12 flex flex-col gap-3" aria-hidden="true">
+        <div className="h-7 w-40 animate-pulse rounded bg-elevated" />
+        <div className="h-14 w-full animate-pulse rounded-xl bg-elevated" />
+        <div className="h-14 w-full animate-pulse rounded-xl bg-elevated" />
+        <div className="h-14 w-full animate-pulse rounded-xl bg-elevated" />
+      </div>
+    </div>
+  )
+}
+
 function DetailSkeleton() {
   return (
     <div className="flex flex-col gap-6 md:flex-row" role="status" aria-label="Loading book">
@@ -142,6 +210,7 @@ export default function BookDetailPage() {
   const { user, loading: authLoading } = useAuth()
   const [chapterQuery, setChapterQuery] = useState('')
   const shelf = useShelf(identifier)
+  const known = useMemo(() => findBookSummary(identifier), [identifier])
 
   // The dropdown only stages a choice; the + button beside it commits it.
   useEffect(() => {
@@ -214,7 +283,7 @@ export default function BookDetailPage() {
         </section>
       )
     }
-    return <DetailSkeleton />
+    return known ? <KnownBookHeader summary={known} /> : <DetailSkeleton />
   }
 
   const onShelfChange = (value: string) => {

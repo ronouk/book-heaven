@@ -25,6 +25,7 @@ export default function BookCard({ book, isNew }: { book: BookSummary; isNew?: b
         <Link
           to={bookUrl}
           onMouseEnter={() => prefetchBookDetail(book.identifier)}
+          onPointerDown={() => prefetchBookDetail(book.identifier)}
           onFocus={() => prefetchBookDetail(book.identifier)}
           className="cover-hover block overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           aria-label={`View details for ${book.title}`}

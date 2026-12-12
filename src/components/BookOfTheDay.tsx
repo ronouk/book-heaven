@@ -56,6 +56,21 @@ export default function BookOfTheDay() {
       ? (TOP_DOWNLOADED_POOL[dailyIndex(TOP_DOWNLOADED_POOL.length, dayKey)] ?? null)
       : null
 
+  // This book is always on screen, so warm its detail at idle: opening it
+  // then skips the multi-second /metadata/ fetch entirely. Search warming
+  // never covers detail data, and hover warming starts too late to help.
+  const bookId = book?.identifier ?? null
+  useEffect(() => {
+    if (!bookId) return
+    const warm = () => prefetchBookDetail(bookId)
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(warm, { timeout: 4000 })
+      return () => window.cancelIdleCallback(idleId)
+    }
+    const timer = window.setTimeout(warm, 1500)
+    return () => window.clearTimeout(timer)
+  }, [bookId])
+
   if (!book) return null
 
   const href = `/book/${encodeURIComponent(book.identifier)}`

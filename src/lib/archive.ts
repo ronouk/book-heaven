@@ -679,6 +679,29 @@ export function waitForSearchIdle(): Promise<void> {
 const sessions = new Map<string, SearchSession>()
 const MAX_SESSIONS = 32
 
+/**
+ * Best already-known summary for an identifier (snapshot pools first, then
+ * cached search sessions): enough to paint a book page's header instantly
+ * while its /metadata/ fetch — chapters, description — is still in flight.
+ * That fetch measured 1.6–21s TTFB against archive.org, so gating the whole
+ * page on it left a skeleton for seconds over data already in hand.
+ */
+export function findBookSummary(identifier: string): BookSummary | null {
+  const pooled = [...TOP_DOWNLOADED_POOL, ...HOME_TRENDING_BOOKS, ...HOME_LIBRIVOX_NEWEST_BOOKS].find(
+    (b) => b.identifier === identifier,
+  )
+  if (pooled) return pooled
+  for (const session of sessions.values()) {
+    const queued = session.queue.find((b) => b.identifier === identifier)
+    if (queued) return queued
+    for (const page of session.pages.values()) {
+      const hit = page.books.find((b) => b.identifier === identifier)
+      if (hit) return hit
+    }
+  }
+  return null
+}
+
 // Runtime-sort pools (pre-direction-sort, post-filter) are shared across
 // both directions and all pages of one filter set; cache the in-flight
 // promise per fetch size so switching direction or paging never refetches
@@ -1271,6 +1294,10 @@ export function fetchBook(identifier: string): Promise<BookDetail> {
   const cached = metadataCache.get(identifier)
   if (cached) return cached
 
+  // Register as an in-flight catalogue fetch so idle warming pauses while a
+  // book the user actually opened loads, instead of competing with it for
+  // archive.org connection slots.
+  noteSearchStart()
   const promise = (async () => {
     const fetchMetadata = async (): Promise<IaMetadata> => {
       const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}`, {
@@ -1331,5 +1358,9 @@ export function fetchBook(identifier: string): Promise<BookDetail> {
 
   metadataCache.set(identifier, promise)
   promise.catch(() => metadataCache.delete(identifier))
+  void promise.then(
+    () => noteSearchEnd(),
+    () => noteSearchEnd(),
+  )
   return promise
 }
