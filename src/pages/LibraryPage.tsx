@@ -191,7 +191,7 @@ export default function LibraryPage() {
         </p>
       )}
 
-      <div className="mt-6 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <div className="mt-6 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
         <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap" role="tablist" aria-label="Library shelves">
           {TABS.map(({ status, label }) => (
             <button
