@@ -4,11 +4,13 @@ import { cn } from '../lib/cn'
 import Logo from './Logo'
 
 /**
- * Cover art with staged fallbacks: Archive image, then Open Library by IA id,
- * then an Open Library title/author search (covers most LibriVox items),
- * then the branded default cover so a missing image never leaves a blank tile.
- * The default cover also sits behind loading images, so tiles aren't empty
- * while a cover is still fetching.
+ * Cover art with staged fallbacks: bundled snapshot cover (same-origin,
+ * generated daily), then Archive image, then Open Library by IA id (skipped
+ * for LibriVox items, which never have one), then an Open Library
+ * title/author search (covers most LibriVox items), then the branded
+ * default cover so a missing image never leaves a blank tile. The default
+ * cover also sits behind loading images (pulsing while a fetch is in
+ * flight), so tiles aren't empty while a cover is still arriving.
  */
 export default function BookCover({
   identifier,
@@ -16,17 +18,27 @@ export default function BookCover({
   author,
   className,
   eager = false,
+  localCover = null,
+  isLibrivox = false,
 }: {
   identifier: string
   title: string
   author: string
   className?: string
   eager?: boolean
+  // Bundled snapshot cover URL (see localCoverUrl in archive.ts); tried
+  // before any network stage so first paint is never blocked on Archive.org.
+  localCover?: string | null
+  // LibriVox ids have no Open Library /b/ia/ cover (a 1x1 placeholder), so
+  // stage 1 is skipped for them.
+  isLibrivox?: boolean
 }) {
-  const [failure, setFailure] = useState({ id: identifier, stage: 0 })
-  const stage = failure.id === identifier ? failure.stage : 0
+  const startStage = localCover ? -1 : 0
+  const [failure, setFailure] = useState({ id: identifier, stage: startStage })
+  const stage = failure.id === identifier ? failure.stage : startStage
   const [searchCover, setSearchCover] = useState<{ id: string; url: string | null } | null>(null)
   const searched = searchCover?.id === identifier ? searchCover : null
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
 
   useEffect(() => {
     if (stage !== 2 || searched) return
@@ -41,10 +53,13 @@ export default function BookCover({
 
   const wrapperClass = cn('relative aspect-[2/3] w-full overflow-hidden bg-elevated', className)
 
-  const defaultCover = (
+  const renderDefault = (pulse: boolean) => (
     <div
       aria-hidden="true"
-      className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-elevated p-4 text-center"
+      className={cn(
+        'absolute inset-0 flex flex-col items-center justify-center gap-2 bg-elevated p-4 text-center',
+        pulse && 'animate-pulse',
+      )}
     >
       <Logo className="h-10 text-accent/50" />
       <span className="font-serif text-sm leading-snug font-semibold text-secondary line-clamp-3">{title}</span>
@@ -55,10 +70,32 @@ export default function BookCover({
   if (stage >= 3) {
     return (
       <div className={wrapperClass} role="img" aria-label={`Cover for ${title}`}>
-        {defaultCover}
+        {renderDefault(false)}
       </div>
     )
   }
+
+  const imgSrc =
+    stage === -1
+      ? localCover
+      : stage === 0
+        ? coverUrl(identifier)
+        : stage === 1
+          ? coverFallbackUrl(identifier)
+          : searched?.url
+
+  if (!imgSrc) {
+    // Stage 2: pulse only while the Open Library search is still in flight;
+    // once it resolves (even to "no cover") the default tile is final.
+    return (
+      <div className={wrapperClass} role="img" aria-label={`Cover for ${title}`}>
+        {renderDefault(!searched)}
+      </div>
+    )
+  }
+
+  const advance = () =>
+    setFailure({ id: identifier, stage: stage === 0 && isLibrivox ? 2 : stage + 1 })
 
   // Missing covers still "load" (HTTP 200): Archive.org sends a landscape
   // placeholder banner and Open Library a 1x1 pixel, so onError alone never
@@ -66,25 +103,15 @@ export default function BookCover({
   const handleLoad = (e: SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth, naturalHeight } = e.currentTarget
     if (naturalWidth > naturalHeight || naturalWidth < 50 || naturalHeight < 50) {
-      setFailure({ id: identifier, stage: stage + 1 })
+      advance()
+    } else {
+      setLoadedSrc(imgSrc)
     }
-  }
-
-  const imgSrc =
-    stage === 0 ? coverUrl(identifier) : stage === 1 ? coverFallbackUrl(identifier) : searched?.url
-
-  if (!imgSrc) {
-    // Stage 2 while the Open Library search is in flight (or found nothing).
-    return (
-      <div className={wrapperClass} role="img" aria-label={`Cover for ${title}`}>
-        {defaultCover}
-      </div>
-    )
   }
 
   return (
     <div className={wrapperClass}>
-      {defaultCover}
+      {renderDefault(loadedSrc !== imgSrc)}
       <img
         key={imgSrc}
         src={imgSrc}
@@ -93,7 +120,7 @@ export default function BookCover({
         fetchPriority={eager ? 'high' : 'auto'}
         decoding="async"
         onLoad={handleLoad}
-        onError={() => setFailure({ id: identifier, stage: stage + 1 })}
+        onError={advance}
         className="absolute inset-0 h-full w-full object-cover"
       />
     </div>

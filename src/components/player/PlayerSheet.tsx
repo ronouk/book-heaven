@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { formatDuration } from '../../lib/format'
+import { localCoverUrl } from '../../lib/archive'
 import { useOfflineChapter } from '../../lib/offlineAudio'
 import { usePlayer, type SleepMode } from '../../player/PlayerContext'
 import { cn } from '../../lib/cn'
@@ -210,7 +211,14 @@ export default function PlayerSheet() {
         </div>
 
         <div className="mx-auto w-52 max-w-[60vw] md:w-60">
-          <BookCover identifier={book.identifier} title={book.title} author={book.author} className="rounded-2xl shadow-xl" />
+          <BookCover
+            identifier={book.identifier}
+            title={book.title}
+            author={book.author}
+            className="rounded-2xl shadow-xl"
+            localCover={localCoverUrl(book.identifier)}
+            isLibrivox={book.collections.includes('librivoxaudio')}
+          />
         </div>
 
         <div className="mt-4 text-center">

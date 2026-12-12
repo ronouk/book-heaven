@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Clock, Download, Pause, Play, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { TOP_DOWNLOADED_POOL, sourceLabel } from '../lib/archive'
+import { TOP_DOWNLOADED_POOL, localCoverUrl, sourceLabel } from '../lib/archive'
 import { formatCount } from '../lib/format'
 import { prefetchBookDetail, prefetchRoute } from '../lib/prefetch'
 import { usePlayer } from '../player/PlayerContext'
@@ -83,7 +83,15 @@ export default function BookOfTheDay() {
             aria-label={`View details for ${book.title}`}
             className="w-28 shrink-0 self-start sm:w-32"
           >
-            <BookCover identifier={book.identifier} title={book.title} author={book.author} className="rounded-xl" eager />
+            <BookCover
+              identifier={book.identifier}
+              title={book.title}
+              author={book.author}
+              className="rounded-xl"
+              eager
+              localCover={localCoverUrl(book.identifier)}
+              isLibrivox={sourceLabel(book) === 'LibriVox'}
+            />
           </Link>
           <div className="flex min-w-0 flex-1 flex-col">
             <Link

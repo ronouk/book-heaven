@@ -5,6 +5,7 @@ import { localDateKey, useAllProgress, useListeningLogs } from '../lib/listening
 import { useAuth } from '../lib/auth'
 import { computeStreaks, progressPercent, useGoals } from '../lib/stats'
 import { usePlayer } from '../player/PlayerContext'
+import { localCoverUrl } from '../lib/archive'
 import BookCover from './BookCover'
 
 const RING_RADIUS = 15
@@ -86,7 +87,12 @@ export default function HomeStatsStrip() {
             className="w-11 shrink-0 overflow-hidden rounded-md"
             aria-label={`View ${continueBook.title}`}
           >
-            <BookCover identifier={continueBook.identifier} title={continueBook.title} author={continueBook.author} />
+            <BookCover
+              identifier={continueBook.identifier}
+              title={continueBook.title}
+              author={continueBook.author}
+              localCover={localCoverUrl(continueBook.identifier)}
+            />
           </Link>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold" title={continueBook.title}>

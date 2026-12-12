@@ -13,6 +13,7 @@ import {
   type StoredBook,
 } from '../lib/localShelves'
 import { formatDateLong, progressPercent, watchedSeconds } from '../lib/stats'
+import { localCoverUrl } from '../lib/archive'
 import { usePlayer } from '../player/PlayerContext'
 import { cn } from '../lib/cn'
 import BookCover from '../components/BookCover'
@@ -301,7 +302,12 @@ export default function LibraryPage() {
               >
                 <div className="relative w-20 shrink-0 sm:w-24">
                   <Link to={bookUrl(item.identifier)} className="block overflow-hidden rounded-lg">
-                    <BookCover identifier={item.identifier} title={item.title} author={item.author} />
+                    <BookCover
+                      identifier={item.identifier}
+                      title={item.title}
+                      author={item.author}
+                      localCover={localCoverUrl(item.identifier)}
+                    />
                   </Link>
                   {item.language && (
                     <span className="absolute top-1 right-1 rounded-full bg-black/55 px-1.5 py-px text-[0.625rem] font-semibold text-white shadow backdrop-blur-sm">
@@ -373,7 +379,12 @@ export default function LibraryPage() {
               >
                 <div className="relative w-20 shrink-0 sm:w-24">
                   <Link to={bookUrl(book.identifier)} className="block overflow-hidden rounded-lg">
-                    <BookCover identifier={book.identifier} title={book.title} author={book.author} />
+                    <BookCover
+                      identifier={book.identifier}
+                      title={book.title}
+                      author={book.author}
+                      localCover={localCoverUrl(book.identifier)}
+                    />
                   </Link>
                   {book.language && (
                     <span className="absolute top-1 right-1 rounded-full bg-black/55 px-1.5 py-px text-[0.625rem] font-semibold text-white shadow backdrop-blur-sm">

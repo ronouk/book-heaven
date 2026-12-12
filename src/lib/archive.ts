@@ -223,6 +223,10 @@ export interface BookSummary {
   language: string | null
   collections: string[]
   subjects: string[]
+  // Bundled same-origin cover path (e.g. "covers/<id>.jpg") for snapshot
+  // books, downloaded and resized by the daily generator; absent on live
+  // search results. Resolve with localCoverUrl.
+  cover?: string
 }
 
 export interface Chapter {
@@ -277,6 +281,19 @@ export const HOME_TRENDING_BOOKS: BookSummary[] = Array.isArray(homeTrendingJson
 export const HOME_LIBRIVOX_NEWEST_BOOKS: BookSummary[] = Array.isArray(homeLibrivoxNewestJson)
   ? (homeLibrivoxNewestJson as BookSummary[])
   : []
+
+/**
+ * Same-origin bundled cover for snapshot books (already downloaded, validated
+ * and resized by scripts/generate-static-data.mjs into public/covers), so
+ * first-paint grids never wait on Archive.org's ~1s thumbnail generation.
+ * Null for live results and books the generator could not cover.
+ */
+export function localCoverUrl(identifier: string): string | null {
+  const book = [...TOP_DOWNLOADED_POOL, ...HOME_TRENDING_BOOKS, ...HOME_LIBRIVOX_NEWEST_BOOKS].find(
+    (b) => b.identifier === identifier && b.cover,
+  )
+  return book?.cover ? `${import.meta.env.BASE_URL}${book.cover}` : null
+}
 
 /**
  * Tiny concurrency limiter. Open Library 429-throttles bursts, and a fetch

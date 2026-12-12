@@ -1,5 +1,5 @@
 import { ChevronUp, Loader2, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, X } from 'lucide-react'
-import { coverUrl } from '../../lib/archive'
+import { coverUrl, localCoverUrl } from '../../lib/archive'
 import { usePlayer } from '../../player/PlayerContext'
 import SeekBar from './SeekBar'
 
@@ -50,7 +50,7 @@ export default function MiniPlayer() {
             className="btn-light shrink-0 overflow-hidden rounded-md"
           >
             <img
-              src={coverUrl(book.identifier)}
+              src={localCoverUrl(book.identifier) ?? coverUrl(book.identifier)}
               alt=""
               className="h-10 w-10 sm:h-11 sm:w-11 bg-elevated object-cover"
               loading="lazy"

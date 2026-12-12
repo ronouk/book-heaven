@@ -1,6 +1,6 @@
 import { Clock, Download, Play } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { sourceLabel, type BookSummary } from '../lib/archive'
+import { localCoverUrl, sourceLabel, type BookSummary } from '../lib/archive'
 import { formatCount } from '../lib/format'
 import { SHELF_LABELS, useShelf } from '../lib/localShelves'
 import { prefetchBookDetail } from '../lib/prefetch'
@@ -29,7 +29,13 @@ export default function BookCard({ book, isNew }: { book: BookSummary; isNew?: b
           className="cover-hover block overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           aria-label={`View details for ${book.title}`}
         >
-          <BookCover identifier={book.identifier} title={book.title} author={book.author} />
+          <BookCover
+            identifier={book.identifier}
+            title={book.title}
+            author={book.author}
+            localCover={localCoverUrl(book.identifier)}
+            isLibrivox={sourceLabel(book) === 'LibriVox'}
+          />
         </Link>
 
         <button

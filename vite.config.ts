@@ -121,6 +121,16 @@ export default defineConfig({
             },
           },
           {
+            // Bundled snapshot covers (public/covers, same-origin, generated
+            // daily): cache-first so repeat visits never refetch them.
+            urlPattern: ({ url }) => url.pathname.includes('/covers/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'bundled-covers',
+              expiration: { maxAgeSeconds: 60 * 60 * 24 * 30, maxEntries: 300 },
+            },
+          },
+          {
             // Book covers served by Archive.org itself (the grid thumbnails):
             // cache-first so homepage grids paint instantly on repeat visits.
             urlPattern: /^https:\/\/archive\.org\/services\/img\//,

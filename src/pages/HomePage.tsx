@@ -119,16 +119,24 @@ function BookGrid({
 
   useEffect(() => {
     const controller = new AbortController()
-    loader(controller.signal)
-      .then((fresh) => {
-        if (fresh.length > 0) setBooks(fresh)
-      })
-      .catch((err: unknown) => {
-        if ((err as Error).name !== 'AbortError' && !(initialBooks && initialBooks.length > 0)) {
-          setError('Could not load books. Check your connection and try again.')
-        }
-      })
-    return () => controller.abort()
+    // Start the background refresh after a short delay so first-paint covers
+    // claim the per-host (archive.org) connection slots before catalogue
+    // metadata fetches compete for them; the snapshot covers the wait.
+    const timer = setTimeout(() => {
+      loader(controller.signal)
+        .then((fresh) => {
+          if (fresh.length > 0) setBooks(fresh)
+        })
+        .catch((err: unknown) => {
+          if ((err as Error).name !== 'AbortError' && !(initialBooks && initialBooks.length > 0)) {
+            setError('Could not load books. Check your connection and try again.')
+          }
+        })
+    }, 2000)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
     // loader identity is stable per mount site; retryNonce drives refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retryNonce])

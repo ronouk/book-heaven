@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Clock, Download, Pause, Play, Plus, Search, Trash2, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { categoryIdForSubject, coverUrl, fetchBook, sourceLabel, type BookDetail, type Chapter } from '../lib/archive'
+import {
+  categoryIdForSubject,
+  coverUrl,
+  fetchBook,
+  localCoverUrl,
+  sourceLabel,
+  type BookDetail,
+  type Chapter,
+} from '../lib/archive'
 import { formatDuration, formatDurationLong } from '../lib/format'
 import { deleteProgress, isChapterCompleted, useProgress } from '../lib/listening'
 import { syncShelfToServer, useAuth } from '../lib/auth'
@@ -271,6 +279,8 @@ export default function BookDetailPage() {
             author={book.author}
             eager
             className="rounded-xl shadow-lg"
+            localCover={localCoverUrl(book.identifier)}
+            isLibrivox={sourceLabel(book) === 'LibriVox'}
           />
         </div>
 

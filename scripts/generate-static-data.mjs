@@ -1,17 +1,23 @@
 // Snapshots the live Internet Archive catalogue into bundled JSON under
 // src/data/, so the first paint (Book of the Day, both homepage grids,
 // language list, category chips) needs zero network on any device — the
-// client then refreshes in the background as before.
+// client then refreshes in the background as before. Covers for snapshot
+// books are likewise downloaded here (Archive.org's thumbnail endpoint
+// takes ~1s per cold request), validated, resized and committed under
+// public/covers/ so first-paint covers are same-origin and instant.
 //
 // The catalogue rules below mirror src/lib/archive.ts (partitioned streams,
 // usable-book filter, unattributed-author exclusion, duration verification).
 // Keep them in sync when those rules change. Run via `npm run generate-data`;
 // a scheduled GitHub Action regenerates daily and commits any changes.
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import sharp from 'sharp'
 
-const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'data')
+const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+const dataDir = path.join(repoRoot, 'src', 'data')
+const coversDir = path.join(repoRoot, 'public', 'covers')
 const IA_SEARCH = 'https://archive.org/advancedsearch.php'
 const MIN_RUNTIME_SECONDS = 600
 const LANGUAGE_MIN_BOOKS = 100
@@ -307,6 +313,112 @@ function dedupeById(books) {
   })
 }
 
+// --- bundled covers (mirror the staged chain in src/components/BookCover.tsx) ---
+
+const runCoverLimited = createLimiter(6)
+const runOlLimited = createLimiter(3)
+
+function coverFileName(identifier) {
+  return `${identifier.replace(/[^A-Za-z0-9._-]+/g, '-')}.jpg`
+}
+
+async function fetchBytes(url, timeoutMs = 10000) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
+  return Buffer.from(await res.arrayBuffer())
+}
+
+// Real covers are portrait/square and at least 50px on both sides; IA
+// placeholders are 180x45 landscape banners and OL misses are 1x1 GIFs.
+// Returns the bundled relative path, or null when the image is a placeholder.
+async function storeCover(book, buf) {
+  const meta = await sharp(buf).metadata()
+  if (!meta.width || !meta.height || meta.width < 50 || meta.height < 50 || meta.width > meta.height) return null
+  const resized = await sharp(buf).rotate().resize({ width: 360, withoutEnlargement: true }).jpeg({ quality: 72 }).toBuffer()
+  const file = coverFileName(book.identifier)
+  await writeFile(path.join(coversDir, file), resized)
+  return `covers/${file}`
+}
+
+async function resolveCover(book) {
+  const file = coverFileName(book.identifier)
+  try {
+    // Covers already committed by a previous run stay valid (they were
+    // validated when written); only missing ones are fetched again.
+    if ((await stat(path.join(coversDir, file))).size > 1000) return `covers/${file}`
+  } catch {
+    // Not generated yet.
+  }
+  try {
+    const stored = await storeCover(
+      book,
+      await fetchBytes(`https://archive.org/services/img/${encodeURIComponent(book.identifier)}`),
+    )
+    if (stored) return stored
+  } catch {
+    // Fall through to Open Library.
+  }
+  // LibriVox ids never have an OL /b/ia/ cover (1x1 placeholder) — skip it.
+  if (!book.collections.includes('librivoxaudio')) {
+    try {
+      const stored = await storeCover(
+        book,
+        await fetchBytes(`https://covers.openlibrary.org/b/ia/${encodeURIComponent(book.identifier)}-L.jpg`),
+      )
+      if (stored) return stored
+    } catch {
+      // Fall through to search.
+    }
+  }
+  try {
+    const params = new URLSearchParams({ title: book.title, author: book.author, fields: 'cover_i', limit: '5' })
+    const data = await runOlLimited(() => fetchJson(`https://openlibrary.org/search.json?${params}`, 8000))
+    const doc = (data.docs ?? []).find((d) => typeof d.cover_i === 'number' && d.cover_i > 0)
+    if (doc) {
+      return await storeCover(book, await fetchBytes(`https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`))
+    }
+  } catch {
+    // Keep the client's remote fallback chain for this book.
+  }
+  return null
+}
+
+/** Resolve, attach (`book.cover`) and prune bundled covers for the pools. */
+async function attachCovers(pools) {
+  // Group by identifier: the same book appears in several pools as separate
+  // objects, and every copy needs the cover field in its own snapshot file.
+  const byId = new Map()
+  for (const books of pools) {
+    for (const book of books) {
+      if (book && typeof book === 'object' && book.identifier) {
+        const group = byId.get(book.identifier) ?? []
+        group.push(book)
+        byId.set(book.identifier, group)
+      }
+    }
+  }
+  const books = [...byId.values()].map((group) => group[0])
+  await mkdir(coversDir, { recursive: true })
+  await Promise.all(
+    [...byId.values()].map((group) =>
+      runCoverLimited(async () => {
+        const cover = await resolveCover(group[0]).catch(() => null)
+        if (cover) for (const book of group) book.cover = cover
+      }),
+    ),
+  )
+  // Prune covers whose books left every snapshot this run.
+  const keep = new Set(books.filter((b) => b.cover).map((b) => coverFileName(b.identifier)))
+  let pruned = 0
+  for (const entry of await readdir(coversDir).catch(() => [])) {
+    if (entry.endsWith('.jpg') && !keep.has(entry)) {
+      await unlink(path.join(coversDir, entry)).catch(() => {})
+      pruned++
+    }
+  }
+  console.log(`covers: ${keep.size} bundled${pruned ? `, ${pruned} pruned` : ''}`)
+}
+
 async function fetchStreamsPage(streams, page, rows, sortSpec, extraParts = []) {
   const settled = await Promise.allSettled(
     streams.map((s) =>
@@ -412,6 +524,9 @@ const FILES = [
 
 async function main() {
   await mkdir(dataDir, { recursive: true })
+  // Generate everything first so bundled covers can be resolved against the
+  // union of this run's book pools before any snapshot is written.
+  const generated = new Map()
   let failures = 0
   for (const file of FILES) {
     const started = Date.now()
@@ -420,8 +535,7 @@ async function main() {
       if (!Array.isArray(data) || data.length < file.min) {
         throw new Error(`generated only ${data?.length ?? 0} entries (min ${file.min}); keeping previous file`)
       }
-      const target = path.join(dataDir, file.name)
-      await writeFile(target, `${JSON.stringify(data)}\n`, 'utf8')
+      generated.set(file.name, data)
       console.log(`${file.name}: ${data.length} entries in ${Date.now() - started}ms`)
     } catch (err) {
       failures++
@@ -433,6 +547,14 @@ async function main() {
     process.exit(1)
   }
   if (failures > 0) console.warn(`${failures} file(s) kept their previous snapshot.`)
+  try {
+    await attachCovers([...generated.values()].filter((v) => v.length > 0 && typeof v[0] === 'object'))
+  } catch (err) {
+    console.warn(`covers: FAILED (${err.message}); snapshots keep remote covers`)
+  }
+  for (const [name, data] of generated) {
+    await writeFile(path.join(dataDir, name), `${JSON.stringify(data)}\n`, 'utf8')
+  }
 }
 
 await main()
