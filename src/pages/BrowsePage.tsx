@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { prefetchAhead, prefetchGenrePages, prefetchLanguagePages, prefetchSorts } from '../lib/prefetch'
+import { prefetchAhead, prefetchGenrePages, prefetchLanguagePages, prefetchSorts, prefetchSourcePages } from '../lib/prefetch'
 import {
   CATALOGUE_PAGE_SIZE,
   SOURCE_OPTIONS,
@@ -19,7 +19,6 @@ import {
   type BookSummary,
   type LanguageCode,
 } from '../lib/archive'
-import { formatCount } from '../lib/format'
 import BookCard from '../components/BookCard'
 import { BookGridSkeleton } from '../components/Skeletons'
 import Select from '../components/Select'
@@ -35,7 +34,6 @@ export default function BrowsePage() {
   const sort = (params.get('sort') as BookSort | null) ?? 'popular'
 
   const [books, setBooks] = useState<BookSummary[]>([])
-  const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -80,6 +78,8 @@ export default function BrowsePage() {
       prefetchLanguagePages()
       // Same for categories: warm pages 1–3 of each available category.
       prefetchGenrePages()
+      // And for collection sources, so the source picker opens instantly too.
+      prefetchSourcePages()
     }
     // Idle-deferred: the probe burst must not starve the catalogue search
     // for the browser's per-host connection slots on first load.
@@ -120,11 +120,19 @@ export default function BrowsePage() {
     window.scrollTo(0, 0)
     setLoading(true)
     setError(null)
-    searchBooks({ query, genre, source, language, sort, page: 1, rows: ROWS, signal: controller.signal })
+    searchBooks({
+      query,
+      genre,
+      source,
+      language,
+      sort,
+      page: 1,
+      rows: ROWS,
+      signal: controller.signal,
+    })
       .then((result) => {
         if (controller.signal.aborted || gen !== genRef.current) return
         setBooks(result.books)
-        setTotal(result.total)
         setHasMore(result.hasMore)
         setPage(1)
         // Stay two pages ahead: warm pages 2–3 in the background (idle-gated).
@@ -159,14 +167,21 @@ export default function BrowsePage() {
     loadingMoreRef.current = true
     const nextPage = page + 1
     setLoadingMore(true)
-    searchBooks({ query, genre, source, language, sort, page: nextPage, rows: ROWS })
+    searchBooks({
+      query,
+      genre,
+      source,
+      language,
+      sort,
+      page: nextPage,
+      rows: ROWS,
+    })
       .then((result) => {
         if (gen !== genRef.current) return
         setBooks((prev) => {
           const seen = new Set(prev.map((b) => b.identifier))
           return [...prev, ...result.books.filter((b) => !seen.has(b.identifier))]
         })
-        setTotal(result.total)
         setHasMore(result.hasMore)
         setPage(nextPage)
         setError(null)
@@ -219,19 +234,16 @@ export default function BrowsePage() {
 
   return (
     <>
+      {/* Indeterminate loading bar for initial/filter loads and scroll loads;
+          decorative (the skeleton grids announce status), hence aria-hidden. */}
+      {(loading || loadingMore) && (
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] overflow-hidden" aria-hidden="true">
+          <div className="browse-load-bar h-full w-2/5 rounded-r-full bg-accent" />
+        </div>
+      )}
       <h1 className="font-serif text-2xl sm:text-3xl font-bold">
         {query ? `Results for “${query}”` : 'Browse Audiobooks'}
       </h1>
-      {!loading && !error && (
-        <p className="tabular mt-1 text-sm text-secondary">
-          {/* Once exhausted, the loaded count is the real one: IA's total counts
-              every unfiltered hit, most of which never pass our book rules. */}
-          {formatCount(hasMore || loadingMore ? total : books.length)}{' '}
-          {(hasMore || loadingMore ? total : books.length) === 1 ? 'audiobook' : 'audiobooks'}
-          {genre ? ` in ${getCategoryLabel(genre)}` : ''}
-        </p>
-      )}
-
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Select
           id="filter-category"

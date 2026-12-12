@@ -186,6 +186,32 @@ export function prefetchGenrePages(): void {
   scheduleIdle(() => void warmNext(0))
 }
 
+let sourcePrefetchStarted = false
+
+/**
+ * Warms the first three pages of every collection source (LibriVox,
+ * Gutenberg, Internet Archive Audio), mirroring prefetchGenrePages: picking
+ * a source in Browse then opens instantly instead of paying a cold search.
+ * The default 'all' set is already warmed by scheduleIdlePrefetch.
+ */
+export function prefetchSourcePages(): void {
+  if (sourcePrefetchStarted) return
+  sourcePrefetchStarted = true
+  const sources: BookSource[] = ['librivox', 'gutenberg', 'archive']
+  const warmNext = async (index: number): Promise<void> => {
+    const source = sources[index]
+    if (source === undefined) return
+    const params: BrowsePrefetchParams = { source }
+    const key = JSON.stringify({ ...params, pages: 3 })
+    if (!warmedSearches.has(key)) {
+      warmedSearches.add(key)
+      await warmSearch(params, 1, 3)
+    }
+    scheduleIdle(() => void warmNext(index + 1))
+  }
+  scheduleIdle(() => void warmNext(0))
+}
+
 export function prefetchBookDetail(identifier: string): void {
   // fetchBook caches its promise per identifier, so repeat hovers are free.
   void fetchBook(identifier).catch(() => undefined)
@@ -210,6 +236,7 @@ export function scheduleIdlePrefetch(): void {
     prefetchBrowse({ source: 'librivox', sort: 'newest' }, 3)
     prefetchLanguagePages()
     prefetchGenrePages()
+    prefetchSourcePages()
   }
   scheduleIdle(warm)
 }

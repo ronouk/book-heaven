@@ -10,7 +10,7 @@
 // usable-book filter, unattributed-author exclusion, duration verification).
 // Keep them in sync when those rules change. Run via `npm run generate-data`;
 // a scheduled GitHub Action regenerates daily and commits any changes.
-import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -161,6 +161,8 @@ const BOOK_CATEGORIES = [
   { id: 'biography', label: 'Biography', subjects: ['Biography'] },
   { id: 'poetry', label: 'Poetry', subjects: ['Poetry'] },
   { id: 'short-stories', label: 'Short Stories', subjects: ['Short Stories'] },
+  // Other categories: subjects present, but none of the curated ones above.
+  { id: 'other-categories', label: 'Other Categories', subjects: [] },
 ]
 
 // Partitioned book streams (mirror bookStreamDefs 'all' in archive.ts): each
@@ -468,38 +470,70 @@ async function generateHomeLibrivoxNewest() {
   return verifyUntil(candidates.filter(browseUsable), 30)
 }
 
+async function countUsableLanguage(candidate) {
+  // Count books passing the client usable rules (known author, has a
+  // subject, runtime not under 10 minutes) rather than IA's raw hit count:
+  // the old rows=1 probe kept languages whose displayable shelf is well
+  // under the ≥100 threshold of their raw total. Pages are downloads-sorted
+  // and the scan stops as soon as the threshold is reached, so big
+  // languages cost only a few pages; the page cap bounds the worst case.
+  const parts = [
+    '(collection:librivoxaudio OR collection:gutenberg OR collection:audio_bookspoetry)',
+    'mediatype:audio',
+    'format:MP3',
+    `language:(${candidate.forms.join(' OR ')})`,
+  ]
+  let usable = 0
+  const seen = new Set()
+  for (let page = 1; page <= 20; page++) {
+    const raw = await fetchRawPage(parts, page, 100, 'downloads desc')
+    for (const doc of raw.docs) {
+      if (seen.has(doc.identifier)) continue
+      seen.add(doc.identifier)
+      if (browseUsable(toSummary(doc, []))) usable++
+    }
+    if (usable >= LANGUAGE_MIN_BOOKS || raw.docs.length < 100 || page * 100 >= raw.numFound) break
+  }
+  return usable
+}
+
+// Main-language codes from the latest generateLanguages run in this process;
+// generateCatalogueStats reuses them so its rows match the offered filters.
+let generatedMainLanguages = null
+
 async function generateLanguages() {
   const counts = new Map()
   for (let i = 0; i < LANGUAGE_CANDIDATES.length; i += 3) {
     await Promise.all(
       LANGUAGE_CANDIDATES.slice(i, i + 3).map(async (candidate) => {
         try {
-          const params = new URLSearchParams({
-            q: `(collection:librivoxaudio OR collection:gutenberg OR collection:audio_bookspoetry) AND mediatype:audio AND format:MP3 AND language:(${candidate.forms.join(' OR ')})`,
-            rows: '1',
-            output: 'json',
-          })
-          params.append('fl[]', 'identifier')
-          const data = await fetchJson(`${IA_SEARCH}?${params.toString()}`)
-          counts.set(candidate.code, data.response?.numFound ?? 0)
+          counts.set(candidate.code, await countUsableLanguage(candidate))
         } catch {
           // A failed probe just leaves that language out of this snapshot.
         }
       }),
     )
   }
-  return LANGUAGE_CANDIDATES.filter((c) => (counts.get(c.code) ?? 0) >= LANGUAGE_MIN_BOOKS)
+  generatedMainLanguages = LANGUAGE_CANDIDATES.filter((c) => (counts.get(c.code) ?? 0) >= LANGUAGE_MIN_BOOKS)
     .sort((a, b) => (counts.get(b.code) ?? 0) - (counts.get(a.code) ?? 0))
     .map((c) => c.code)
+  return generatedMainLanguages
+}
+
+function categorySubjectClause(category, allSubjects) {
+  if (category.id === 'other-categories') {
+    return ['subject:[* TO *]', ...allSubjects.map((s) => `-subject:("${s}")`)]
+  }
+  return category.subjects.length === 1
+    ? [`subject:("${category.subjects[0]}")`]
+    : [`(${category.subjects.map((s) => `subject:("${s}")`).join(' OR ')})`]
 }
 
 async function generateCategories() {
   const ids = []
+  const allSubjects = BOOK_CATEGORIES.flatMap((c) => c.subjects)
   for (const category of BOOK_CATEGORIES) {
-    const subjectClause =
-      category.subjects.length === 1
-        ? [`subject:("${category.subjects[0]}")`]
-        : [`(${category.subjects.map((s) => `subject:("${s}")`).join(' OR ')})`]
+    const subjectClause = categorySubjectClause(category, allSubjects)
     try {
       const merged = dedupeById(await fetchStreamsPage(ALL_STREAMS, 1, 48, 'downloads desc', subjectClause))
       merged.sort((a, b) => b.downloads - a.downloads)
@@ -512,6 +546,73 @@ async function generateCategories() {
   return ids
 }
 
+// Book-only catalogue statistics for the homepage stats section: one
+// rows=1 existence count per slice (creator + subject present), so the
+// numbers count real books instead of IA's raw hits (72k raw vs 30.3k books
+// for All; the poetry partition alone is 48.9k raw, 7.6k books). Existence
+// ranges make IA's Solr ~10x slower (measured 7-15s), which is exactly why
+// this runs offline in CI once a day instead of at browse time. Slices use a
+// single OR-collections query (each item counted once); sources use the
+// partitioned streams so they add up to the total.
+async function generateCatalogueStats() {
+  const base = ['mediatype:audio', 'format:MP3', 'creator:[* TO *]', 'subject:[* TO *]']
+  const orCollections = '(collection:librivoxaudio OR collection:gutenberg OR collection:audio_bookspoetry)'
+  const countSlice = async (extraParts) => (await fetchRawPage([...base, orCollections, ...extraParts], 1, 1, 'downloads desc')).numFound
+  // At most 3 heavy existence queries in flight at once (IA politeness).
+  const countInBatches = async (items, countOne) => {
+    const results = []
+    for (let i = 0; i < items.length; i += 3) {
+      results.push(...(await Promise.all(items.slice(i, i + 3).map(countOne))))
+    }
+    return results
+  }
+
+  const sourceDefs = [
+    { id: 'librivox', label: 'LibriVox', collections: ALL_STREAMS[0].collections },
+    { id: 'gutenberg', label: 'Project Gutenberg', collections: ALL_STREAMS[1].collections },
+    { id: 'archive', label: 'Internet Archive Audio', collections: ALL_STREAMS[2].collections },
+  ]
+  const countSliceOn = async (collections) =>
+    (await fetchRawPage([...base, ...collections], 1, 1, 'downloads desc')).numFound
+  const sourceCounts = await countInBatches(sourceDefs, async (def) => ({
+    id: def.id,
+    label: def.label,
+    count: await countSliceOn(def.collections),
+  }))
+  const total = sourceCounts.reduce((sum, s) => sum + s.count, 0)
+
+  let mainCodes = generatedMainLanguages
+  if (!mainCodes || mainCodes.length === 0) {
+    try {
+      const parsed = JSON.parse(await readFile(path.join(dataDir, 'languages.json'), 'utf8'))
+      if (Array.isArray(parsed) && parsed.length > 0) mainCodes = parsed
+    } catch {
+      // Fall through to the fallback list below.
+    }
+  }
+  if (!mainCodes || mainCodes.length === 0) mainCodes = ['en', 'fr', 'de', 'es', 'ru', 'vi', 'nl', 'it', 'pt']
+  const byCode = new Map(LANGUAGE_CANDIDATES.map((c) => [c.code, c]))
+  const mainCandidates = mainCodes.map((code) => byCode.get(code)).filter(Boolean)
+  const mainForms = mainCandidates.flatMap((c) => c.forms)
+  const languageCounts = await countInBatches(mainCandidates, async (candidate) => ({
+    code: candidate.code,
+    label: candidate.label,
+    count: await countSlice([`language:(${candidate.forms.join(' OR ')})`]),
+  }))
+  languageCounts.sort((a, b) => b.count - a.count)
+  const otherCount = await countSlice(['language:[* TO *]', `-language:(${mainForms.join(' OR ')})`])
+  languageCounts.push({ code: 'other', label: 'Other languages', count: otherCount })
+
+  const allSubjects = BOOK_CATEGORIES.flatMap((c) => c.subjects)
+  const categoryCounts = await countInBatches(BOOK_CATEGORIES, async (category) => ({
+    id: category.id,
+    label: category.label,
+    count: await countSlice(categorySubjectClause(category, allSubjects)),
+  }))
+
+  return { total, sources: sourceCounts, languages: languageCounts, categories: categoryCounts }
+}
+
 // --- main ---
 
 const FILES = [
@@ -520,6 +621,7 @@ const FILES = [
   { name: 'home-librivox-newest.json', generate: generateHomeLibrivoxNewest, min: 15 },
   { name: 'languages.json', generate: generateLanguages, min: 1 },
   { name: 'categories.json', generate: generateCategories, min: 1 },
+  { name: 'catalogue-stats.json', generate: generateCatalogueStats, min: 0 },
 ]
 
 async function main() {
@@ -532,11 +634,14 @@ async function main() {
     const started = Date.now()
     try {
       const data = await file.generate()
-      if (!Array.isArray(data) || data.length < file.min) {
+      const invalid = Array.isArray(data)
+        ? data.length < file.min
+        : !data || typeof data !== 'object' || Object.keys(data).length === 0
+      if (invalid) {
         throw new Error(`generated only ${data?.length ?? 0} entries (min ${file.min}); keeping previous file`)
       }
       generated.set(file.name, data)
-      console.log(`${file.name}: ${data.length} entries in ${Date.now() - started}ms`)
+      console.log(`${file.name}: ${Array.isArray(data) ? `${data.length} entries` : 'object'} in ${Date.now() - started}ms`)
     } catch (err) {
       failures++
       console.warn(`${file.name}: FAILED (${err.message}); keeping previous file`)

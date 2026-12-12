@@ -18,6 +18,7 @@ import BookCard from '../components/BookCard'
 import Reveal from '../components/Reveal'
 import BookOfTheDay from '../components/BookOfTheDay'
 import HomeStatsStrip from '../components/HomeStatsStrip'
+import CatalogueStats from '../components/CatalogueStats'
 
 function Section({
   title,
@@ -352,6 +353,8 @@ export default function HomePage() {
           }
         />
       </Section>
+
+      <CatalogueStats />
     </>
   )
 }

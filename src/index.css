@@ -112,6 +112,22 @@ select:disabled {
   animation-delay: 0.36s;
 }
 
+/* Indeterminate top loading bar (BrowsePage): a segment sweeps across the
+   viewport while a catalogue load is in flight, so feedback is visible even
+   when the skeleton grid itself is below the fold. */
+@keyframes browse-load {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(360%);
+  }
+}
+
+.browse-load-bar {
+  animation: browse-load 1.15s ease-in-out infinite;
+}
+
 /* Travelling glow around the download button while a download runs: a short
    conic-gradient comet whose start angle rotates around the button's edge. */
 @property --glow-angle {
@@ -459,6 +475,11 @@ input.btn-light {
 
   .download-glow::before {
     animation: none;
+  }
+
+  .browse-load-bar {
+    animation: none;
+    width: 100%;
   }
 
   .menu-glow::before,

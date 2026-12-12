@@ -160,10 +160,19 @@ export const BOOK_CATEGORIES: BookCategory[] = [
   { id: 'biography', label: 'Biography', subjects: ['Biography'] },
   { id: 'poetry', label: 'Poetry', subjects: ['Poetry'] },
   { id: 'short-stories', label: 'Short Stories', subjects: ['Short Stories'] },
+  // Other categories: books that carry IA subjects, but none of the curated
+  // ones above (~20k of the ~30k subject-bearing items) — real subjects like
+  // war stories that simply have no shelf of their own here. Matched by
+  // negating every curated subject — see withCommon in searchBooks.
+  { id: 'other-categories', label: 'Other Categories', subjects: [] },
 ]
+
+const ALL_CATEGORY_SUBJECTS = BOOK_CATEGORIES.flatMap((c) => c.subjects)
 
 function findCategory(idOrLabel: string): BookCategory | undefined {
   const lowered = idOrLabel.toLowerCase()
+  // Legacy id from before the rename: old ?genre=uncategorized links keep working.
+  if (lowered === 'uncategorized') return BOOK_CATEGORIES.find((c) => c.id === 'other-categories')
   return BOOK_CATEGORIES.find((c) => c.id === idOrLabel || c.label.toLowerCase() === lowered)
 }
 
@@ -597,7 +606,6 @@ async function verifyDurations(books: BookSummary[]): Promise<BookSummary[]> {
 
 export interface SearchResultPage {
   books: BookSummary[]
-  total: number
   hasMore: boolean
 }
 
@@ -628,9 +636,11 @@ interface SearchSession {
 // (a raw page of 24 often yields only 2-4 usable books on text searches).
 // Several filter sets stay cached at once: the homepage runs two searches and
 // Browse reuses the trending one, so a single-slot cache made every
-// alternation restart cold. The cap also covers the ~11 language filter sets
-// warmed at idle (see prefetchLanguagePages) — a smaller cap evicted warmed
-// languages before the user ever picked one.
+// alternation restart cold. The cap must also cover every idle-warmed set
+// (default + homepage LibriVox + ~10 languages + 9 categories, plus the
+// alternate sorts warmed per visited filter — see prefetch.ts) — a smaller
+// cap evicted warmed sets before the user ever picked one, and evicting the
+// on-screen session mid-scroll loses its queue position.
 // Background work (language probes, idle warming) must never compete with a
 // user's own search for the browser's per-host connection slots — measured
 // contention inflated search round trips ~1.4s to ~2.3s. Track in-flight
@@ -667,7 +677,7 @@ export function waitForSearchIdle(): Promise<void> {
 }
 
 const sessions = new Map<string, SearchSession>()
-const MAX_SESSIONS = 16
+const MAX_SESSIONS = 32
 
 // Runtime-sort pools (pre-direction-sort, post-filter) are shared across
 // both directions and all pages of one filter set; cache the in-flight
@@ -705,17 +715,29 @@ export async function searchBooks({
   // the actual books and costing an Open Library call per junk item.
   // No creator/subject existence ranges here: measured live, they make IA's
   // Solr ~10x slower (9-15s vs ~1s); presence is enforced by the post-filter.
+  // (Catalogue-wide book counts for the homepage stats section are computed
+  // offline by scripts/generate-static-data.mjs, never at browse time.)
   const cleaned = escapeSolrText(query)
   const hasQuery = cleaned.length > 0
   const withCommon = (collections: string[]): string[] => {
     const parts = ['mediatype:audio', 'format:MP3', ...collections]
     parts.push(...languageParts(language))
     if (genre) {
-      const subjects = resolveCategorySubjects(genre)
-      if (subjects?.length === 1) {
-        parts.push(`subject:("${subjects[0].replace(/"/g, '')}")`)
-      } else if (subjects && subjects.length > 1) {
-        parts.push(`(${subjects.map((s) => `subject:("${s.replace(/"/g, '')}")`).join(' OR ')})`)
+      if (findCategory(genre)?.id === 'other-categories') {
+        // Has at least one subject, but none of the curated ones. The
+        // subject:[* TO *] leg also keeps subject-less items out — they are
+        // already excluded by the usable-book rules, never listed anywhere.
+        parts.push(
+          'subject:[* TO *]',
+          ...ALL_CATEGORY_SUBJECTS.map((s) => `-subject:("${s.replace(/"/g, '')}")`),
+        )
+      } else {
+        const subjects = resolveCategorySubjects(genre)
+        if (subjects?.length === 1) {
+          parts.push(`subject:("${subjects[0].replace(/"/g, '')}")`)
+        } else if (subjects && subjects.length > 1) {
+          parts.push(`(${subjects.map((s) => `subject:("${s.replace(/"/g, '')}")`).join(' OR ')})`)
+        }
       }
     }
     if (cleaned) parts.push(`(${cleaned})`)
@@ -775,7 +797,7 @@ export async function searchBooks({
       }
       params.append('sort[]', sortSpec)
       const timeoutSignal = AbortSignal.timeout(20000)
-      const fetchSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
+      const fetchSignal = !signal ? timeoutSignal : AbortSignal.any([signal, timeoutSignal])
       const res = await fetch(`https://archive.org/advancedsearch.php?${params.toString()}`, { signal: fetchSignal })
       if (!res.ok) throw new Error(`Archive search failed (${res.status})`)
       const data = (await res.json()) as { response: { numFound: number; docs: IaSearchDoc[] } }
@@ -920,7 +942,6 @@ export async function searchBooks({
     }
     const total = kept.length + (sortedPool.length - Math.min(examined, sortedPool.length))
     return {
-      total,
       books: kept.slice((page - 1) * rows, page * rows),
       hasMore: page * rows < total,
     }
@@ -1142,7 +1163,6 @@ export async function searchBooks({
       bookStreams.every((s) => s.exhausted)
     const result: SearchResultPage = {
       books,
-      total: session.streams.reduce((sum, s) => sum + s.numFound, 0),
       hasMore:
         !dryPage && (session.queue.length > 0 || session.streams.some((s) => !s.exhausted)),
     }

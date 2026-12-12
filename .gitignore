@@ -12,3 +12,9 @@ server/prisma/*.db-journal
 !public/**/*.png
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+
+# Local session notes (not part of the repo)
+SESSION_HANDOFF.md
+
+# Claude Code local state
+.claude/

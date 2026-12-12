@@ -192,7 +192,7 @@ export default function LibraryPage() {
       )}
 
       <div className="mt-6 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Library shelves">
+        <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap" role="tablist" aria-label="Library shelves">
           {TABS.map(({ status, label }) => (
             <button
               key={status}
@@ -201,7 +201,7 @@ export default function LibraryPage() {
               aria-selected={tab === status}
               onClick={() => setTab(status)}
               className={cn(
-                'btn-light tabular flex min-h-10 sm:min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition',
+                'btn-light tabular flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-full border px-4 text-sm font-medium transition md:w-auto',
                 tab === status
                   ? 'border-accent bg-accent text-white'
                   : 'border-subtle bg-surface text-secondary hover:text-primary',
@@ -219,7 +219,7 @@ export default function LibraryPage() {
             aria-selected={tab === 'DOWNLOADS'}
             onClick={() => setTab('DOWNLOADS')}
             className={cn(
-              'btn-light tabular flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition sm:min-h-11',
+              'btn-light tabular flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-full border px-4 text-sm font-medium transition md:w-auto',
               tab === 'DOWNLOADS'
                 ? 'border-accent bg-accent text-white'
                 : 'border-subtle bg-surface text-secondary hover:text-primary',
@@ -247,7 +247,7 @@ export default function LibraryPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search my library…"
               aria-label="Search my library"
-              className="btn-light h-10 w-full rounded-full border border-subtle bg-surface pr-3 pl-9 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none sm:h-11 [&::-webkit-search-cancel-button]:hidden"
+              className="btn-light h-11 w-full rounded-full border border-subtle bg-surface pr-3 pl-9 text-sm text-primary placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
           <Select
@@ -261,7 +261,7 @@ export default function LibraryPage() {
               { value: 'author', label: 'Author A–Z' },
             ]}
             align="right"
-            className="shrink-0 self-start sm:self-auto"
+            className="w-full shrink-0 sm:w-auto"
           />
         </div>
       </div>
@@ -292,15 +292,15 @@ export default function LibraryPage() {
           )}
         </div>
       ) : isDownloads ? (
-        <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ul className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {downloadItems.map((item) => {
             const downloadedOn = item.lastSavedAt ? formatDateLong(item.lastSavedAt) : null
             return (
               <li
                 key={item.identifier}
-                className="flex min-w-0 gap-4 rounded-2xl border border-subtle bg-surface p-4"
+                className="relative flex min-w-0 gap-4 rounded-2xl border border-subtle bg-surface p-4"
               >
-                <div className="relative w-20 shrink-0 sm:w-24">
+                <div className="relative w-16 shrink-0 sm:w-24">
                   <Link to={bookUrl(item.identifier)} className="block overflow-hidden rounded-lg">
                     <BookCover
                       identifier={item.identifier}
@@ -316,7 +316,7 @@ export default function LibraryPage() {
                   )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <Link to={bookUrl(item.identifier)} className="min-w-0">
+                  <Link to={bookUrl(item.identifier)} className="min-w-0 pr-10 sm:pr-0">
                     <span className="block truncate font-serif text-base leading-snug font-bold sm:text-lg">{item.title}</span>
                     {item.author && <span className="block truncate text-xs text-secondary">{item.author}</span>}
                   </Link>
@@ -346,7 +346,7 @@ export default function LibraryPage() {
                     <button
                       type="button"
                       onClick={() => play(item.identifier)}
-                      className="btn-light flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover sm:min-h-11"
+                      className="btn-light flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-semibold whitespace-nowrap text-white transition hover:bg-accent-hover sm:min-h-11 sm:px-4"
                     >
                       <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Play
                     </button>
@@ -355,7 +355,7 @@ export default function LibraryPage() {
                       onClick={() => setPendingDeleteDownload(item)}
                       aria-label={`Delete download of ${item.title}`}
                       title="Delete download"
-                      className="btn-light ml-auto flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak sm:h-11 sm:w-11"
+                      className="btn-light absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak sm:static sm:ml-auto sm:h-11 sm:w-11"
                     >
                       <Trash2 className="h-5 w-5" aria-hidden="true" />
                     </button>
@@ -366,7 +366,7 @@ export default function LibraryPage() {
           })}
         </ul>
       ) : (
-        <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ul className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {visible.map((book) => {
             const progress = progressById.get(book.identifier) ?? null
             const percent = progressPercent(progress)
@@ -375,9 +375,9 @@ export default function LibraryPage() {
             return (
               <li
                 key={book.identifier}
-                className="flex min-w-0 gap-4 rounded-2xl border border-subtle bg-surface p-4"
+                className="relative flex min-w-0 gap-4 rounded-2xl border border-subtle bg-surface p-4"
               >
-                <div className="relative w-20 shrink-0 sm:w-24">
+                <div className="relative w-16 shrink-0 sm:w-24">
                   <Link to={bookUrl(book.identifier)} className="block overflow-hidden rounded-lg">
                     <BookCover
                       identifier={book.identifier}
@@ -393,7 +393,7 @@ export default function LibraryPage() {
                   )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <Link to={bookUrl(book.identifier)} className="min-w-0">
+                  <Link to={bookUrl(book.identifier)} className="min-w-0 pr-10 sm:pr-0">
                     <span className="block truncate font-serif text-base leading-snug font-bold sm:text-lg">{book.title}</span>
                     <span className="block truncate text-xs text-secondary">{book.author}</span>
                   </Link>
@@ -449,16 +449,18 @@ export default function LibraryPage() {
                         <button
                           type="button"
                           onClick={() => play(book.identifier)}
-                          className="btn-light flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
+                          className="btn-light flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-semibold whitespace-nowrap text-white transition hover:bg-accent-hover sm:px-4"
                         >
                           <Play className="h-4 w-4 fill-current" /> Resume
                         </button>
                         <button
                           type="button"
                           onClick={() => updateShelf(book, 'FINISHED_READING')}
-                          className="btn-light flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                          className="btn-light flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full border border-subtle px-3 text-sm font-medium whitespace-nowrap text-secondary transition hover:bg-elevated hover:text-primary sm:px-4"
                         >
-                          <Check className="h-4 w-4" /> Mark as finished
+                          <Check className="h-4 w-4" />
+                          <span className="sm:hidden">Finish</span>
+                          <span className="hidden sm:inline">Mark as finished</span>
                         </button>
                       </>
                     )}
@@ -469,7 +471,7 @@ export default function LibraryPage() {
                           updateShelf(book, 'CURRENTLY_READING')
                           play(book.identifier)
                         }}
-                        className="btn-light flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-hover"
+                        className="btn-light flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-semibold whitespace-nowrap text-white transition hover:bg-accent-hover sm:px-4"
                       >
                         <Play className="h-4 w-4 fill-current" /> Start reading
                       </button>
@@ -478,7 +480,7 @@ export default function LibraryPage() {
                       <button
                         type="button"
                         onClick={() => play(book.identifier)}
-                        className="btn-light flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full border border-subtle px-4 text-sm font-medium text-secondary transition hover:bg-elevated hover:text-primary"
+                        className="btn-light flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full border border-subtle px-3 text-sm font-medium whitespace-nowrap text-secondary transition hover:bg-elevated hover:text-primary sm:px-4"
                       >
                         <RotateCcw className="h-4 w-4" /> Listen again
                       </button>
@@ -488,7 +490,7 @@ export default function LibraryPage() {
                       onClick={() => setPendingRemove(book)}
                       aria-label={`Remove ${book.title} from library`}
                       title="Remove from library"
-                      className="btn-light ml-auto flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak"
+                      className="btn-light absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-elevated hover:text-streak sm:static sm:ml-auto sm:h-11 sm:w-11"
                     >
                       <Trash2 className="h-5 w-5" />
                     </button>
